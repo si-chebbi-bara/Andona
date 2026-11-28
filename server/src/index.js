@@ -3,7 +3,7 @@ import cors from "cors";
 import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth } from "./auth/middleware.js";
-import { reserveDailyUnit } from "./usage.js";
+import { reserveDailyUnit, refundUnit } from "./usage.js";
 import { assertEnv } from "./env.js";
 import { chatBurstLimiter } from "./middleware/rateLimits.js";
 import { validateChatBody } from "./middleware/validateChatBody.js";
@@ -59,8 +59,13 @@ app.post(
       const result = await chat(messages, provider); // { reply, provider }
       res.json(result);
     } catch (error) {
-      // The quota unit stays used (decided: a failed call still cost a provider request).
       console.error("All AI providers failed:", error.message);
+      // Give the user's unit back only if every provider had an outage (429, 5xx, no
+      // connection) and none timed out; see llm/index.js. Otherwise the unit stays used.
+      // The global unit is never refunded.
+      if (error.refundable) {
+        await refundUnit(req.user.id, req.usageDay).catch((e) => console.error("Refund failed:", e.message));
+      }
       res.status(500).json({ error: "AI request failed" });
     }
   },

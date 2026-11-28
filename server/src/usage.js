@@ -23,8 +23,9 @@ function globalCap() {
   return Number.isInteger(n) && n > 0 ? n : DEFAULT_GLOBAL_CAP;
 }
 
-// Gives one unit back to the user. Only used when the global cap rejects a request.
-// Never goes below 0.
+// Gives one unit back to the user. Never goes below 0. Used in two cases:
+// - the global cap rejects the request (below),
+// - every AI provider had an outage, with no timeout (see the /chat handler).
 export function refundUnit(userId, day) {
   return prisma.usageLog.updateMany({
     where: { userId, day, aiRequests: { gt: 0 } },
@@ -44,7 +45,9 @@ async function reserveGlobalUnit(day) {
 
 // Gatekeeper for AI routes. Use it AFTER requireAuth (it needs req.user).
 // It reserves one unit BEFORE the AI call, so parallel requests can't slip past the limit.
-// A failed AI call still uses the unit (on purpose: it still cost us a provider call).
+// A failed AI call keeps the unit, except when every provider had an outage (429, 5xx,
+// no connection) and none timed out: then /chat refunds it. Timeouts, empty replies,
+// safety blocks and 4xx are never refunded (users can trigger them, and they may be billed).
 export async function reserveDailyUnit(req, res, next) {
   try {
     const day = todayDate(); // computed once, reused for refunds

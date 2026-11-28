@@ -15,7 +15,9 @@ export async function chat(messages) {
   });
 
   if (!res.ok) {
-    throw new Error(`Ollama error ${res.status}`);
+    const err = new Error(`Ollama error ${res.status}`);
+    err.status = res.status; // llm/index.js uses it to decide on a refund
+    throw err;
   }
 
   const data = await res.json();

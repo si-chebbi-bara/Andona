@@ -32,7 +32,9 @@ export async function chat(messages) {
 
   if (!res.ok) {
     const details = await res.text(); // Google explains the problem in the body
-    throw new Error(`Gemini error ${res.status}: ${details.slice(0, 300)}`);
+    const err = new Error(`Gemini error ${res.status}: ${details.slice(0, 300)}`);
+    err.status = res.status; // llm/index.js uses it to decide on a refund
+    throw err;
   }
 
   const data = await res.json();
