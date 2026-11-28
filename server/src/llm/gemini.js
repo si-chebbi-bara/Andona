@@ -36,6 +36,16 @@ export async function chat(messages) {
   }
 
   const data = await res.json();
-  const parts = data.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p) => p.text ?? "").join("");
+  const candidate = data.candidates?.[0];
+  const parts = candidate?.content?.parts ?? [];
+  const text = parts.map((p) => p.text ?? "").join("");
+
+  // A 200 can still carry no text (safety block, or all tokens spent on thinking).
+  // Throw so llm/index.js falls back to Ollama instead of sending an empty reply.
+  if (!text.trim()) {
+    const finishReason = candidate?.finishReason ?? "none";
+    const blockReason = data.promptFeedback?.blockReason ?? "none";
+    throw new Error(`Gemini returned an empty reply (finishReason: ${finishReason}, blockReason: ${blockReason})`);
+  }
+  return text;
 }
