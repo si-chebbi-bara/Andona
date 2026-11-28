@@ -407,6 +407,14 @@ model UsageLog {
   @@map("usage_logs")
 }
 
+// AI requests of ALL users on one day: a hard ceiling on total AI spend.
+model GlobalUsage {
+  day        DateTime @id @db.Date
+  aiRequests Int      @default(0)
+
+  @@map("global_usage")
+}
+
 // App-wide settings edited by the admin. Always one row, with id = 1.
 model AppConfig {
   id              Int      @id @default(1)
