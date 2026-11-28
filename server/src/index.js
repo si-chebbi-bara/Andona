@@ -41,13 +41,15 @@ app.get("/health", (req, res) => {
 app.use("/auth", express.json({ limit: "10kb" }), authRouter);
 
 // Needs a login. Body: { messages: [{ role, content }], provider?: "gemini" | "ollama" }
-// Order matters: parse (150 KB fits 30 x 4000 chars) -> who are you -> not too fast
+// Order matters: who are you -> not too fast -> parse (150 KB fits 30 x 4000 chars)
 // -> body valid -> reserve a unit of today's quota -> call the AI.
+// Auth and the burst limiter only read headers and req.user, so they run BEFORE the
+// parser: strangers and spammers are rejected without us parsing up to 150 KB.
 app.post(
   "/chat",
-  express.json({ limit: "150kb" }),
   requireAuth,
   chatBurstLimiter,
+  express.json({ limit: "150kb" }),
   validateChatBody,
   reserveDailyUnit,
   async (req, res) => {
