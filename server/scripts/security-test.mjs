@@ -38,8 +38,9 @@ function childEnv(overrides) {
   return { ...env, ...overrides };
 }
 
-function spawnServer(overrides) {
-  const child = spawn(process.execPath, ["--env-file=.env", "src/index.js"], {
+// nodeArgs: extra Node flags, e.g. ["--import", "./scripts/stub-fetch.mjs"]
+function spawnServer(overrides, nodeArgs = []) {
+  const child = spawn(process.execPath, ["--env-file=.env", ...nodeArgs, "src/index.js"], {
     cwd: SERVER_DIR,
     env: childEnv(overrides),
     stdio: ["ignore", "pipe", "pipe"],
@@ -52,8 +53,8 @@ function spawnServer(overrides) {
   return child;
 }
 
-async function startServer(overrides = {}) {
-  const child = spawnServer(overrides);
+async function startServer(overrides = {}, nodeArgs = []) {
+  const child = spawnServer(overrides, nodeArgs);
   for (let i = 0; i < 100; i++) {
     if (child.exitCode !== null) break;
     try {
@@ -76,8 +77,8 @@ async function stopServer(child) {
 }
 
 // Runs fn with a fresh server (rate-limit counters live in memory).
-async function withServer(overrides, fn) {
-  const child = await startServer(overrides);
+async function withServer(overrides, fn, nodeArgs = []) {
+  const child = await startServer(overrides, nodeArgs);
   try {
     await fn();
   } finally {
@@ -357,6 +358,91 @@ async function groupF() {
   });
 }
 
+// Refund rule, end to end: Gemini is faked by scripts/stub-fetch.mjs, Ollama points to a
+// closed port (connection refused at once, so no timeouts are involved).
+async function groupH() {
+  console.log("\n— H. Refund only on provider outages (stubbed Gemini, Ollama unreachable)");
+  await setDailyLimit(50);
+  const cases = [
+    ["503", 0, "Gemini 503 + Ollama refused: refunded, usage back to 0"],
+    ["empty", 1, "Gemini empty reply + Ollama refused: not refunded, usage stays 1"],
+    ["400", 1, "Gemini 400 + Ollama refused: not refunded, usage stays 1"],
+  ];
+  for (const [mode, expectedUsage, label] of cases) {
+    const user = await createTestUser(`h-${mode}`);
+    await withServer(
+      { CHAT_BURST_PER_MIN: "1000", STUB_GEMINI: mode, OLLAMA_URL: "http://127.0.0.1:9" },
+      async () => {
+        const token = await login(user.email);
+        const before = (await prisma.globalUsage.findUnique({ where: { day: todayDate() } }))?.aiRequests ?? 0;
+        const r = await post("/chat", { ...validChat(), provider: "gemini" }, { token });
+        const after = (await prisma.globalUsage.findUnique({ where: { day: todayDate() } }))?.aiRequests ?? 0;
+        const usage = await usageOf(user.id);
+        check(label, r.status === 500 && usage === expectedUsage, `status ${r.status}, usage ${usage}`);
+        if (mode === "503") check("global unit is not refunded (global_usage +1)", after === before + 1, `${before} -> ${after}`);
+      },
+      ["--import", "./scripts/stub-fetch.mjs"],
+    );
+  }
+}
+
+// In-process: replace fetch for a moment and call the provider code directly.
+async function groupI() {
+  console.log("\n— I. Fallback and refund flag (in-process fetch stub)");
+  const gemini = await import("../src/llm/gemini.js");
+  const { chat } = await import("../src/llm/index.js");
+  const realFetch = globalThis.fetch;
+  const realError = console.error;
+  const msgs = [{ role: "user", content: "Say hi in three words." }];
+
+  const isGoogle = (input) => String(input instanceof Request ? input.url : input).includes("generativelanguage.googleapis.com");
+  const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const geminiEmpty = () => json(200, { candidates: [{ content: { parts: [{ text: "  " }] }, finishReason: "SAFETY" }] });
+  const gemini503 = () => json(503, { error: { message: "stub overloaded" } });
+  const timeout = () => {
+    throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  };
+  const refused = () => {
+    throw new TypeError("fetch failed");
+  };
+
+  // Runs chat() with fake Gemini/Ollama answers and returns the error's refundable flag.
+  async function refundableWith(fakeGemini, fakeOllama) {
+    globalThis.fetch = async (input) => (isGoogle(input) ? fakeGemini() : fakeOllama());
+    try {
+      await chat(msgs, "gemini");
+      return "no error";
+    } catch (err) {
+      return err.refundable;
+    }
+  }
+
+  console.error = () => {}; // hide the expected "Provider X failed" lines
+  try {
+    globalThis.fetch = async () => geminiEmpty();
+    const err = await gemini.chat(msgs).then(() => null, (e) => e);
+    check("empty Gemini text makes gemini.chat throw with finishReason", err?.message.includes("finishReason: SAFETY"), err?.message);
+
+    globalThis.fetch = async (input, init) => (isGoogle(input) ? geminiEmpty() : realFetch(input, init));
+    const result = await chat(msgs, "gemini").catch((e) => ({ error: e.message }));
+    check(
+      'empty Gemini text falls back to Ollama (provider "ollama")',
+      result.provider === "ollama" && result.reply?.trim().length > 0,
+      JSON.stringify(result).slice(0, 100),
+    );
+
+    const t = await refundableWith(timeout, timeout);
+    check("TimeoutError from both providers: refundable === false", t === false, String(t));
+    const o = await refundableWith(gemini503, refused);
+    check('503 + "fetch failed": refundable === true', o === true, String(o));
+    const m = await refundableWith(gemini503, timeout);
+    check("503 + TimeoutError: refundable === false", m === false, String(m));
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = realError;
+  }
+}
+
 // Gemini with maxOutputTokens 1024: the reply must finish normally (not MAX_TOKENS, not empty).
 async function groupG() {
   console.log("\n— G. Gemini output cap (real call)");
@@ -407,6 +493,8 @@ try {
   await groupD();
   await groupE();
   await groupF();
+  await groupH();
+  await groupI();
   await groupG();
 } catch (err) {
   failed++;
