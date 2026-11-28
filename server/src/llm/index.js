@@ -6,7 +6,8 @@ const providers = { gemini, ollama };
 export async function chat(messages, preferred) {
   const first = preferred || process.env.DEFAULT_PROVIDER || "gemini";
 
-  if (!providers[first]) {
+  // hasOwn, not providers[first]: "constructor" or "toString" must not count as providers
+  if (!Object.hasOwn(providers, first)) {
     throw new Error(`Unknown provider: ${first}`);
   }
 

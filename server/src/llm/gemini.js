@@ -11,7 +11,8 @@ export async function chat(messages) {
       parts: [{ text: m.content }],
     }));
 
-  const body = { contents };
+  // Cap the reply length (and cost). Thinking models count thinking tokens here too.
+  const body = { contents, generationConfig: { maxOutputTokens: 1024 } };
   if (systemText) {
     body.systemInstruction = { parts: [{ text: systemText }] };
   }
