@@ -1,43 +1,73 @@
-import express from 'express';
-import cors from 'cors';
+import express from "express";
+import cors from "cors";
 import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth } from "./auth/middleware.js";
 import { reserveDailyUnit } from "./usage.js";
 import { assertEnv } from "./env.js";
+import { chatBurstLimiter } from "./middleware/rateLimits.js";
+import { validateChatBody } from "./middleware/validateChatBody.js";
+import { notFound, errorHandler } from "./middleware/errors.js";
 
 assertEnv(); // stop here if the config is unsafe
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
-app.use(express.json());
+app.disable("x-powered-by"); // don't advertise "Express" to scanners
 
+// Behind a proxy (Render), req.ip would be the proxy's IP, so every user would share
+// one rate-limit bucket. TRUST_PROXY = number of proxy hops to trust. Never `true`
+// (then anyone could fake their IP with an X-Forwarded-For header).
+// Leave it unset locally and on the LAN; set it to the real hop count on Render.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
+
+// CORS only matters for browsers (Expo web). Native Expo apps ignore it.
+// CORS_ORIGINS = comma-separated list, e.g. http://localhost:8081. Empty = no browser origin allowed.
+const corsOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : { origin: false }));
+
+// No global JSON parser: each route gets a body-size limit that fits it.
+// /health needs no body at all.
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "OK", app:"Andona" });
+  res.status(200).json({ status: "OK", app: "Andona" });
 });
 
-// /auth/register and /auth/login
-app.use("/auth", authRouter);
+// /auth/register and /auth/login. Small bodies only (10 KB).
+// The parser runs before the limiters, because loginEmailLimiter reads req.body.email.
+app.use("/auth", express.json({ limit: "10kb" }), authRouter);
 
 // Needs a login. Body: { messages: [{ role, content }], provider?: "gemini" | "ollama" }
-app.post("/chat", requireAuth, reserveDailyUnit, async (req, res) => {
-  const { messages, provider } = req.body ?? {};
+// Order matters: parse (150 KB fits 30 x 4000 chars) -> who are you -> not too fast
+// -> body valid -> reserve a unit of today's quota -> call the AI.
+app.post(
+  "/chat",
+  express.json({ limit: "150kb" }),
+  requireAuth,
+  chatBurstLimiter,
+  validateChatBody,
+  reserveDailyUnit,
+  async (req, res) => {
+    // validateChatBody already cleaned the body: only these two fields exist.
+    const { messages, provider } = req.body;
+    try {
+      const result = await chat(messages, provider); // { reply, provider }
+      res.json(result);
+    } catch (error) {
+      // The quota unit stays used (decided: a failed call still cost a provider request).
+      console.error("All AI providers failed:", error.message);
+      res.status(500).json({ error: "AI request failed" });
+    }
+  },
+);
 
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: "Expected a non-empty messages array." });
-  }
-
-  try {
-    const result = await chat(messages, provider); // { reply, provider }
-    res.json(result);
-  } catch (error) {
-    console.error("All AI providers failed:", error.message);
-    res.status(500).json({ error: "AI request failed" });
-  }
-});
+// Must come AFTER every route and router.
+app.use(notFound);
+app.use(errorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server is running on port ${PORT}`);
+  console.log(`Server is running on port ${PORT}`);
 });
