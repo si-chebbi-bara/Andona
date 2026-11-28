@@ -4,6 +4,9 @@ import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth } from "./auth/middleware.js";
 import { checkDailyLimit, recordUsage } from "./usage.js";
+import { assertEnv } from "./env.js";
+
+assertEnv(); // stop here if the config is unsafe
 
 const app = express();
 const PORT = process.env.PORT || 3000;
