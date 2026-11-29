@@ -1,3 +1,9 @@
+// Gemini provider: sends the conversation to Google and returns the reply as plain text.
+
+// How long we wait before giving up, so a slow Gemini triggers the Ollama fallback.
+// Default 20 s. On the deployed demo (no Ollama) you can lower it with GEMINI_TIMEOUT_MS=12000.
+const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 20000;
+
 export async function chat(messages) {
   const systemText = messages
     .filter((m) => m.role === "system")
@@ -11,8 +17,17 @@ export async function chat(messages) {
       parts: [{ text: m.content }],
     }));
 
-  // Cap the reply length (and cost). Thinking models count thinking tokens here too.
-  const body = { contents, generationConfig: { maxOutputTokens: 1024 } };
+  const body = {
+    contents,
+    generationConfig: {
+      // Hard ceiling for thinking tokens + answer tokens TOGETHER. It also caps the cost.
+      maxOutputTokens: 2048,
+      // Gemini 3.5 Flash thinks at "medium" by default, which used ~770 of the old
+      // 1024 tokens before writing a single word of the answer.
+      // "LOW" = short thinking, so most of the budget goes to the answer.
+      thinkingConfig: { thinkingLevel: "LOW" },
+    },
+  };
   if (systemText) {
     body.systemInstruction = { parts: [{ text: systemText }] };
   }
@@ -26,8 +41,7 @@ export async function chat(messages) {
       "x-goog-api-key": process.env.GEMINI_API_KEY,
     },
     body: JSON.stringify(body),
-    // Give up after 20 s so a slow Gemini triggers the Ollama fallback
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -42,7 +56,7 @@ export async function chat(messages) {
   const parts = candidate?.content?.parts ?? [];
   const text = parts.map((p) => p.text ?? "").join("");
 
-  // A 200 can still carry no text (safety block, or all tokens spent on thinking).
+  // A 200 can still carry no text (safety block, or the token budget ran out).
   // Throw so llm/index.js falls back to Ollama instead of sending an empty reply.
   if (!text.trim()) {
     const finishReason = candidate?.finishReason ?? "none";
