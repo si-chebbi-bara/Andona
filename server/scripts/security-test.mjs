@@ -443,35 +443,23 @@ async function groupI() {
   }
 }
 
-// Gemini with maxOutputTokens 1024: the reply must finish normally (not MAX_TOKENS, not empty).
+// Real Gemini call through src/llm/gemini.js itself, so the test always uses the real
+// settings (token cap, thinking level) instead of a copy that can drift.
+// A 400-word answer is the case that used to run out of tokens.
 async function groupG() {
   console.log("\n— G. Gemini output cap (real call)");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL}:generateContent`;
-  const body = {
-    contents: [{ role: "user", parts: [{ text: "Explain photosynthesis to a 12-year-old in about 200 words." }] }],
-    generationConfig: { maxOutputTokens: 1024 }, // same value as src/llm/gemini.js
-  };
+  const gemini = await import("../src/llm/gemini.js");
+  const name = "Gemini long answer is complete (about 400 words, no empty reply)";
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60000),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      console.log(`SKIP  Gemini unavailable (${res.status}: ${data.error?.message?.slice(0, 80)})`);
-      return;
-    }
-    const cand = data.candidates?.[0];
-    const text = (cand?.content?.parts ?? []).map((p) => p.text ?? "").join("");
-    check(
-      "Gemini reply is complete with maxOutputTokens 1024",
-      cand?.finishReason === "STOP" && text.length > 200,
-      `finishReason=${cand?.finishReason}, ${text.length} chars, tokens=${JSON.stringify(data.usageMetadata)}`,
-    );
+    const text = await gemini.chat([{ role: "user", content: "Write a 400 word story about a robot." }]);
+    // 400 words is about 2400 characters. A reply cut off by the token cap was ~1100.
+    check(name, text.length > 1500, `${text.length} chars, ends with: "${text.slice(-60).replace(/\n/g, " ")}"`);
   } catch (err) {
-    console.log(`SKIP  Gemini unavailable (${err.message})`);
+    if (err.status === 429 || err.status >= 500 || err.name === "TimeoutError") {
+      console.log(`SKIP  Gemini unavailable (${err.message.slice(0, 80)})`);
+    } else {
+      check(name, false, err.message); // empty reply, 400, bad key: a real failure
+    }
   }
 }
 
