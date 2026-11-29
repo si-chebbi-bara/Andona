@@ -2,11 +2,15 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
 import { createToken, publicUser } from "../auth/tokens.js";
+import { registerLimiter, loginIpLimiter, loginEmailLimiter } from "../middleware/rateLimits.js";
 
 const router = Router();
 
 const SALT_ROUNDS = 10; // bcrypt cost: 2^10 rounds, about 50-100 ms per hash
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_NAME_LENGTH = 100;
+const MAX_EMAIL_LENGTH = 254; // the longest valid email address
+const MAX_PASSWORD_BYTES = 72; // bcrypt silently ignores everything after 72 bytes
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // "something@something.something"
 
 // A real bcrypt hash of a random password. Used when the email is unknown,
@@ -19,7 +23,7 @@ function cleanEmail(email) {
 }
 
 // POST /auth/register  { name, email, password }
-router.post("/register", async (req, res) => {
+router.post("/register", registerLimiter, async (req, res) => {
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   const email = cleanEmail(req.body?.email);
   const password = req.body?.password;
@@ -29,6 +33,13 @@ router.post("/register", async (req, res) => {
   }
   if (password.length < MIN_PASSWORD_LENGTH) {
     return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  if (name.length > MAX_NAME_LENGTH || email.length > MAX_EMAIL_LENGTH) {
+    return res.status(400).json({ error: "Name or email is too long." });
+  }
+  // Bytes, not characters: "é" or an emoji uses several bytes.
+  if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+    return res.status(400).json({ error: `Password must be at most ${MAX_PASSWORD_BYTES} bytes.` });
   }
 
   try {
@@ -43,7 +54,9 @@ router.post("/register", async (req, res) => {
     res.status(201).json({ token: createToken(user), user: publicUser(user) });
   } catch (error) {
     if (error.code === "P2002") {
-      // P2002 = unique constraint failed: this email is already used
+      // P2002 = unique constraint failed: this email is already used.
+      // Known, accepted risk: this 409 tells a caller that an email has an account
+      // (fixing it needs email verification). registerLimiter (5/hour/IP) slows probing.
       return res.status(409).json({ error: "This email is already registered." });
     }
     console.error("Register failed:", error.message);
@@ -52,7 +65,8 @@ router.post("/register", async (req, res) => {
 });
 
 // POST /auth/login  { email, password }
-router.post("/login", async (req, res) => {
+// Two limiters: per IP, and per target email (stops spreading guesses over many IPs).
+router.post("/login", loginIpLimiter, loginEmailLimiter, async (req, res) => {
   const email = cleanEmail(req.body?.email);
   const password = req.body?.password;
 

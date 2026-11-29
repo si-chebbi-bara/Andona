@@ -8,11 +8,16 @@ export async function chat(messages) {
       model: process.env.OLLAMA_MODEL,
       messages, // Ollama uses the same { role, content } format as we do
       stream: false, // get the whole answer in one response
+      options: { num_predict: 512 }, // max tokens in the reply (must be inside "options")
     }),
+    // Give up after 30 s instead of hanging the request forever
+    signal: AbortSignal.timeout(30000),
   });
 
   if (!res.ok) {
-    throw new Error(`Ollama error ${res.status}`);
+    const err = new Error(`Ollama error ${res.status}`);
+    err.status = res.status; // llm/index.js uses it to decide on a refund
+    throw err;
   }
 
   const data = await res.json();

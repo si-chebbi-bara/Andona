@@ -1,41 +1,80 @@
-import express from 'express';
-import cors from 'cors';
+import express from "express";
+import cors from "cors";
 import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
 import { requireAuth } from "./auth/middleware.js";
-import { checkDailyLimit, recordUsage } from "./usage.js";
+import { reserveDailyUnit, refundUnit } from "./usage.js";
+import { assertEnv } from "./env.js";
+import { chatBurstLimiter } from "./middleware/rateLimits.js";
+import { validateChatBody } from "./middleware/validateChatBody.js";
+import { notFound, errorHandler } from "./middleware/errors.js";
+
+assertEnv(); // stop here if the config is unsafe
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(cors());
-app.use(express.json());
+app.disable("x-powered-by"); // don't advertise "Express" to scanners
 
+// Behind a proxy (Render), req.ip would be the proxy's IP, so every user would share
+// one rate-limit bucket. TRUST_PROXY = number of proxy hops to trust. Never `true`
+// (then anyone could fake their IP with an X-Forwarded-For header).
+// Leave it unset locally and on the LAN; set it to the real hop count on Render.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY));
+
+// CORS only matters for browsers (Expo web). Native Expo apps ignore it.
+// CORS_ORIGINS = comma-separated list, e.g. http://localhost:8081. Empty = no browser origin allowed.
+const corsOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : { origin: false }));
+
+// No global JSON parser: each route gets a body-size limit that fits it.
+// /health needs no body at all.
 app.get("/health", (req, res) => {
-  res.status(200).json({ status: "OK", app:"Andona" });
+  res.status(200).json({ status: "OK", app: "Andona" });
 });
 
-// /auth/register and /auth/login
-app.use("/auth", authRouter);
+// /auth/register and /auth/login. Small bodies only (10 KB).
+// The parser runs before the limiters, because loginEmailLimiter reads req.body.email.
+app.use("/auth", express.json({ limit: "10kb" }), authRouter);
 
 // Needs a login. Body: { messages: [{ role, content }], provider?: "gemini" | "ollama" }
-app.post("/chat", requireAuth, checkDailyLimit, async (req, res) => {
-  const { messages, provider } = req.body ?? {};
+// Order matters: who are you -> not too fast -> parse (150 KB fits 30 x 4000 chars)
+// -> body valid -> reserve a unit of today's quota -> call the AI.
+// Auth and the burst limiter only read headers and req.user, so they run BEFORE the
+// parser: strangers and spammers are rejected without us parsing up to 150 KB.
+app.post(
+  "/chat",
+  requireAuth,
+  chatBurstLimiter,
+  express.json({ limit: "150kb" }),
+  validateChatBody,
+  reserveDailyUnit,
+  async (req, res) => {
+    // validateChatBody already cleaned the body: only these two fields exist.
+    const { messages, provider } = req.body;
+    try {
+      const result = await chat(messages, provider); // { reply, provider }
+      res.json(result);
+    } catch (error) {
+      console.error("All AI providers failed:", error.message);
+      // Give the user's unit back only if every provider had an outage (429, 5xx, no
+      // connection) and none timed out; see llm/index.js. Otherwise the unit stays used.
+      // The global unit is never refunded.
+      if (error.refundable) {
+        await refundUnit(req.user.id, req.usageDay).catch((e) => console.error("Refund failed:", e.message));
+      }
+      res.status(500).json({ error: "AI request failed" });
+    }
+  },
+);
 
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return res.status(400).json({ error: "Expected a non-empty messages array." });
-  }
-
-  try {
-    const result = await chat(messages, provider); // { reply, provider }
-    await recordUsage(req.user.id); // count only successful replies
-    res.json(result);
-  } catch (error) {
-    console.error("All AI providers failed:", error.message);
-    res.status(500).json({ error: "AI request failed" });
-  }
-});
+// Must come AFTER every route and router.
+app.use(notFound);
+app.use(errorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server is running on port ${PORT}`);
+  console.log(`Server is running on port ${PORT}`);
 });

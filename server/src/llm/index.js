@@ -3,25 +3,37 @@ import * as ollama from "./ollama.js";
 
 const providers = { gemini, ollama };
 
+// The request was cut by our AbortSignal.timeout: the provider may still have billed it.
+const isTimeout = (e) => e?.name === "TimeoutError" || e?.name === "AbortError";
+// Provider-side trouble the user can't cause: rate limited, server error, or no connection.
+// (Node's fetch throws TypeError "fetch failed" for ECONNREFUSED, DNS errors, ...)
+const isOutage = (e) => e?.status === 429 || e?.status >= 500 || (e instanceof TypeError && e.message === "fetch failed");
+
 export async function chat(messages, preferred) {
   const first = preferred || process.env.DEFAULT_PROVIDER || "gemini";
 
-  if (!providers[first]) {
+  // hasOwn, not providers[first]: "constructor" or "toString" must not count as providers
+  if (!Object.hasOwn(providers, first)) {
     throw new Error(`Unknown provider: ${first}`);
   }
 
   const order = [first, ...Object.keys(providers).filter((name) => name !== first)];
 
-  let lastError;
+  const errors = [];
   for (const name of order) {
     try {
       const reply = await providers[name].chat(messages);
       return { reply, provider: name };
     } catch (err) {
       console.error(`Provider ${name} failed:`, err.message);
-      lastError = err;
+      errors.push(err);
     }
   }
 
+  // Refund the user's unit ONLY if every provider failed from an outage.
+  // Not refundable: timeouts, empty replies / safety blocks, 4xx, anything unknown
+  // (a user can trigger blocks and 4xx on purpose, and they may be billed).
+  const lastError = errors.at(-1);
+  lastError.refundable = errors.every((e) => !isTimeout(e) && isOutage(e));
   throw lastError;
 }
