@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../db.js";
 import { createToken, publicUser } from "../auth/tokens.js";
+import { requireAuth } from "../auth/middleware.js";
 import { registerLimiter, loginIpLimiter, loginEmailLimiter } from "../middleware/rateLimits.js";
 
 const router = Router();
@@ -97,6 +98,14 @@ router.post("/login", loginIpLimiter, loginEmailLimiter, async (req, res) => {
     console.error("Login failed:", error.message);
     res.status(500).json({ error: "Login failed" });
   }
+});
+
+// GET /auth/me  (header: Authorization: Bearer <token>)
+// The app calls this at startup with its saved token. requireAuth already
+// loaded the user from the database and rejected banned accounts,
+// so the role we return is always the current one.
+router.get("/me", requireAuth, (req, res) => {
+  res.json({ user: publicUser(req.user) });
 });
 
 export default router;

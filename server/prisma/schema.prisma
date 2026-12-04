@@ -161,6 +161,7 @@ model Course {
   title       String
   description String?
   isOfficial  Boolean  @default(false)
+  isActive    Boolean  @default(true) // the admin can hide an official course
   createdAt   DateTime @default(now())
 
   documents     Document[]
