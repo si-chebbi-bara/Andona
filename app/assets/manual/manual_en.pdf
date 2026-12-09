@@ -1,0 +1,143 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Length 4310 >>
+stream
+BT /F2 26 Tf 0.06 0.09 0.16 rg 56.0 760.0 Td (Andona - User manual) Tj ET
+0.03 0.57 0.7 RG 2 w 56 750.0 m 539 750.0 l S
+BT /F1 12 Tf 0.36 0.4 0.46 rg 56.0 726.0 Td (Your AI assistant for learning languages and asking questions. Version 1.0, December) Tj ET
+BT /F1 12 Tf 0.36 0.4 0.46 rg 56.0 708.0 Td (2026.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 672.0 Td (1. What is Andona?) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 652.5 Td (Andona is a mobile app with an AI assistant. You can chat with it about anything, practise English or) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 638.0 Td (French in short role-play situations, and use your voice instead of typing.) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 618.5 Td (There are two kinds of accounts. A learner uses the Chat, Coach and Settings tabs. An administrator) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 604.0 Td (also manages the users and the role-play scenarios.) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 584.5 Td (The answers come from Google Gemini. If Gemini is not available, the server automatically uses a local) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 570.0 Td (AI model \(Ollama\) instead. Each answer shows which AI wrote it.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 534.0 Td (2. Getting started) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 514.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 514.5 Td (Open the app. If you have no account, tap "Create one" on the Login screen.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 495.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 495.0 Td (Enter your name, a valid email address and a password of at least 8 characters, then tap "Sign up".) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 475.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 475.5 Td (Next time, log in with your email and password. The app keeps you logged in, even after you close it,) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 461.0 Td (until you log out.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 441.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 441.5 Td (If an administrator bans your account, you are logged out at once and the Login screen tells you) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 427.0 Td (why.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 391.0 Td (3. Chat) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 371.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 371.5 Td (Open the Chat tab, type your question and tap "Send".) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 352.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 352.0 Td (Andona answers in a bubble on the left. Under each answer you can see "answered by Gemini" or) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 337.5 Td ("answered by Ollama".) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 318.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 318.0 Td (Each account has a daily number of AI requests. When it is used up, the app tells you to come back) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 303.5 Td (tomorrow.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 267.5 Td (4. Language Coach) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 248.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 248.0 Td (Open the Coach tab. Each card shows a situation \(job interview, cafÈ, bakery...\), its language) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 233.5 Td (\(English or French\), its level \(A1 to C2\) and your goal.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 214.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 214.0 Td (Tap a card. Andona plays the other person and speaks first.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 194.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 194.5 Td (Answer in the language of the scenario. Andona always replies in that language.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 175.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 175.0 Td (When you make a mistake, the answer ends with a yellow correction box: what you wrote, the) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 160.5 Td (corrected version, and a short reason.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 141.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 141.0 Td (Tap the back arrow to choose another scenario.) Tj ET
+BT /F1 8.5 Tf 0.36 0.4 0.46 rg 243.9 30 Td (Andona user manual  -  1 / 2) Tj ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 7 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Length 4504 >>
+stream
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 771.0 Td (5. Voice) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 751.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 751.5 Td (Read aloud: tap the speaker icon under an answer to hear it. Tap it again to stop. In the Coach, the) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 737.0 Td (voice uses the language of the scenario.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 717.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 717.5 Td (Automatic reading: in Settings, turn on "Read answers aloud automatically".) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 698.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 698.0 Td (Speak instead of typing: tap the microphone, speak, then tap the stop button. Your words appear in) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 683.5 Td (the message box. Check them, then tap "Send".) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 664.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 664.0 Td (The first time, the phone asks for permission to use the microphone. A voice message uses 2 AI) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 649.5 Td (requests: one to understand your voice, one for the answer.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 613.5 Td (6. Settings) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 594.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 594.0 Td (Account: your name, email and role.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 574.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 574.5 Td (Language: System \(follows the phone\), English or FranÁais. All the texts of the app change at once.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 555.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 555.0 Td (Theme: System \(follows the phone\), Dark or Light.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 535.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 535.5 Td (User manual: opens this document in the language of the app.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 516.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 516.0 Td (Log out: forgets your session on this phone.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 480.0 Td (7. For administrators) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 460.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 460.5 Td (Users tab: the numbers at the top show all accounts, active and banned accounts, AI requests today,) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 446.0 Td (scenarios and official courses.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 426.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 426.5 Td (Search a user by name or email. Each row shows the role, the status and today's AI requests.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 407.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 407.0 Td (Ban or Unban a user, or Make admin / Make learner. The app asks you to confirm. Every change is) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 392.5 Td (saved in the admin log.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 373.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 373.0 Td (You cannot ban yourself or remove your own admin role.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 353.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 353.5 Td (Scenarios tab: tap "Add a scenario", fill in the title, language, level, the role of the AI, the learner's) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 339.0 Td (goal and the AI's first sentence, then save. Use the switch to show or hide a scenario for learners.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 303.0 Td (8. Problems?) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 283.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 283.5 Td ("Can't reach the server": the phone and the computer running the server must be on the same Wi-Fi,) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 269.0 Td (and the server must be running.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 249.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 249.5 Td ("Daily AI limit reached": wait until tomorrow \(the counter resets every night\).) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 230.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 230.0 Td ("No speech was heard": speak closer to the microphone, or type your message.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 210.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 210.5 Td (The manual does not open: install an app that can read PDF files.) Tj ET
+BT /F1 8.5 Tf 0.36 0.4 0.46 rg 243.9 30 Td (Andona user manual  -  2 / 2) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 7 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 7 0 R >>
+endobj
+9 0 obj
+<< /Title (Andona - User manual) /Producer (Andona) >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000214 00000 n 
+0000004576 00000 n 
+0000004712 00000 n 
+0000009268 00000 n 
+0000009404 00000 n 
+0000009467 00000 n 
+0000009516 00000 n 
+trailer
+<< /Size 10 /Root 8 0 R /Info 9 0 R >>
+startxref
+9586
+%%EOF

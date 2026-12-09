@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -10,21 +10,62 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { ChatMessage, sendChat } from "../api";
-import { colors } from "../theme";
+import { useAudioPlayer } from "expo-audio";
+import { Scenario, sendChat } from "../api";
+import MessageBubble, { Bubble } from "../components/MessageBubble";
+import { useI18n } from "../i18n";
+import { usePreferences } from "../preferences";
+import { Colors, useTheme } from "../theme";
+import { speak, stopSpeaking, useVoiceInput } from "../voice";
 
-// A message on screen: the text plus which AI answered (only for AI replies)
-type Bubble = ChatMessage & { provider?: string };
-
-const PROVIDER_NAMES: Record<string, string> = { gemini: "Gemini", ollama: "Ollama" };
-
-export default function ChatScreen() {
-  const [messages, setMessages] = useState<Bubble[]>([]);
+// One chat screen for two uses:
+//  - the Chat tab: a free conversation with Andona (no scenario)
+//  - the Coach tab: a role-play, when `scenario` is given (see CoachStack)
+export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
+  // In a role-play the AI speaks first: its opening line is shown at once,
+  // marked `local` because the server already has it in the coach prompt.
+  const [messages, setMessages] = useState<Bubble[]>(() =>
+    scenario ? [{ role: "assistant", content: scenario.openingLine, local: true }] : []
+  );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const headerHeight = useHeaderHeight();
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null); // bubble read aloud now
+  const listRef = useRef<FlatList<Bubble>>(null);
+  const headerHeight = useHeaderHeight(); // works in a stack and in the tabs
+  const { t, language } = useI18n();
+  const { prefs } = usePreferences();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // A short sound when an answer arrives (an audio resource bundled in assets/sounds)
+  const ping = useAudioPlayer(require("../../assets/sounds/reply.wav"));
+
+  // Read aloud in the role-play's language, otherwise in the app's language
+  const voiceLanguage = scenario?.language ?? language;
+
+  // The mic: the text heard is added to the input box, so the user can fix it before sending
+  const mic = useVoiceInput(
+    (text) => setInput((current) => (current.trim() ? `${current.trim()} ${text}` : text)),
+    setError
+  );
+
+  // Stop the voice when the screen closes (e.g. back from a role-play)
+  useEffect(() => stopSpeaking, []);
+
+  // Tap on a speaker: read that bubble, or stop if it is the one being read.
+  function toggleSpeak(index: number, text: string) {
+    if (speakingIndex === index) {
+      stopSpeaking();
+      setSpeakingIndex(null);
+      return;
+    }
+    setSpeakingIndex(index);
+    // When it ends, clear the icon, unless another bubble has started meanwhile
+    speak(text, voiceLanguage, () => setSpeakingIndex((current) => (current === index ? null : current)));
+  }
 
   async function handleSend() {
     const text = input.trim();
@@ -38,33 +79,26 @@ export default function ChatScreen() {
     setLoading(true);
 
     try {
-      // Send only role + content: the server doesn't need our provider labels
-      const { reply, provider } = await sendChat(
-        history.map(({ role, content }) => ({ role, content }))
-      );
+      // Send only role + content (not our provider labels), and not the local opening line
+      const toSend = history.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
+      const { reply, provider } = await sendChat(toSend, scenario?.id);
       setMessages([...history, { role: "assistant", content: reply, provider }]);
+      // "Read answers aloud automatically" (Settings): the new bubble's index is history.length.
+      // Otherwise play the ping, rewound first so it also plays the second time.
+      if (prefs.autoRead) {
+        toggleSpeak(history.length, reply);
+      } else {
+        ping.seekTo(0).then(() => ping.play()).catch(() => {});
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("common.genericError"));
     } finally {
       setLoading(false);
     }
   }
 
-  function renderBubble({ item }: { item: Bubble }) {
-    const isUser = item.role === "user";
-    return (
-      <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
-        <Text style={isUser ? styles.userText : styles.aiText}>{item.content}</Text>
-        {item.provider && (
-          <Text style={styles.providerLabel}>
-            answered by {PROVIDER_NAMES[item.provider] ?? item.provider}
-          </Text>
-        )}
-      </View>
-    );
-  }
-
-  const canSend = input.trim().length > 0 && !loading;
+  const busy = loading || mic.state !== "idle";
+  const canSend = input.trim().length > 0 && !busy;
 
   return (
     <KeyboardAvoidingView
@@ -73,16 +107,25 @@ export default function ChatScreen() {
       keyboardVerticalOffset={headerHeight}
     >
       <FlatList
+        ref={listRef}
         data={messages}
-        renderItem={renderBubble}
+        renderItem={({ item, index }) => (
+          <MessageBubble
+            message={item}
+            speaking={speakingIndex === index}
+            onSpeak={item.role === "assistant" ? () => toggleSpeak(index, item.content) : undefined}
+          />
+        )}
         keyExtractor={(_, index) => String(index)}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Ask Andona anything.</Text>}
+        // Keep the newest message in view
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+        ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
         ListFooterComponent={
           loading ? (
-            <View style={[styles.bubble, styles.aiBubble, styles.thinking]}>
+            <View style={styles.thinking}>
               <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.aiText}>Thinking…</Text>
+              <Text style={styles.thinkingText}>{t("chat.thinking")}</Text>
             </View>
           ) : undefined
         }
@@ -91,68 +134,96 @@ export default function ChatScreen() {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.inputBar}>
+        {/* Mic: tap to record, tap again to stop and turn the speech into text */}
+        <Pressable
+          style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
+          onPress={mic.toggle}
+          disabled={loading || mic.state === "transcribing"}
+          accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
+        >
+          {mic.state === "transcribing" ? (
+            <ActivityIndicator size="small" color={colors.accent} />
+          ) : (
+            <Ionicons
+              name={mic.state === "recording" ? "stop" : "mic-outline"}
+              size={22}
+              color={mic.state === "recording" ? colors.onAccent : colors.accent}
+            />
+          )}
+        </Pressable>
+
         <TextInput
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder="Type a message"
-          placeholderTextColor={colors.muted}
+          placeholder={t(
+            mic.state === "recording" ? "voice.listening" : mic.state === "transcribing" ? "voice.transcribing" : "chat.placeholder"
+          )}
+          placeholderTextColor={mic.state === "recording" ? colors.error : colors.muted}
+          editable={mic.state === "idle"}
           multiline
         />
-        <Pressable
-          style={[styles.sendButton, !canSend && styles.sendDisabled]}
-          onPress={handleSend}
-          disabled={!canSend}
-        >
-          <Text style={styles.sendText}>Send</Text>
+        <Pressable style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
+          <Text style={styles.sendText}>{t("chat.send")}</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  list: { padding: 16, gap: 10, flexGrow: 1 },
-  empty: { color: colors.muted, textAlign: "center", marginTop: 40 },
-  bubble: { maxWidth: "80%", padding: 12, borderRadius: 16 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: colors.accent },
-  aiBubble: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  userText: { color: colors.onAccent, fontSize: 16 },
-  aiText: { color: colors.text, fontSize: 16 },
-  providerLabel: { color: colors.muted, fontSize: 12, marginTop: 6 },
-  thinking: { flexDirection: "row", alignItems: "center", gap: 8 },
-  error: { color: colors.error, paddingHorizontal: 16, paddingVertical: 8 },
-  inputBar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    padding: 12,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    color: colors.text,
-    backgroundColor: colors.background,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  sendButton: {
-    backgroundColor: colors.accent,
-    borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  sendDisabled: { opacity: 0.4 },
-  sendText: { color: colors.onAccent, fontWeight: "600" },
-});
+const makeStyles = (c: Colors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.background },
+    list: { padding: 16, gap: 10, flexGrow: 1 },
+    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
+    thinking: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      padding: 12,
+      borderRadius: 16,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    thinkingText: { color: c.text, fontSize: 16 },
+    error: { color: c.error, paddingHorizontal: 16, paddingVertical: 8 },
+    inputBar: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 8,
+      padding: 12,
+      borderTopWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    micButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: 1,
+      borderColor: c.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    micRecording: { backgroundColor: c.error, borderColor: c.error },
+    input: {
+      flex: 1,
+      maxHeight: 120,
+      color: c.text,
+      backgroundColor: c.background,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      fontSize: 16,
+    },
+    sendButton: {
+      backgroundColor: c.accent,
+      borderRadius: 20,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+    },
+    sendDisabled: { opacity: 0.4 },
+    sendText: { color: c.onAccent, fontWeight: "600" },
+  });

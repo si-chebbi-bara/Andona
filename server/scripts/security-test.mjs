@@ -215,11 +215,26 @@ async function groupBC() {
       ["last message from assistant", { messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }] }],
       ['provider "constructor"', { messages: [{ role: "user", content: "hi" }], provider: "constructor" }],
       ['provider "openai"', { messages: [{ role: "user", content: "hi" }], provider: "openai" }],
+      ['scenarioId "1" (a string)', { messages: [{ role: "user", content: "hi" }], scenarioId: "1" }],
+      ["scenarioId -1", { messages: [{ role: "user", content: "hi" }], scenarioId: -1 }],
+      ["scenarioId 1.5", { messages: [{ role: "user", content: "hi" }], scenarioId: 1.5 }],
     ];
     for (const [label, body] of cases) {
       const r = await post("/chat", body, { token });
       check(`${label} gives 400`, r.status === 400 && isJsonError(r), `${r.status} ${r.json?.error ?? r.text}`);
     }
+    const noTokenT = await post("/transcribe", { audio: "AAAA", mimeType: "audio/aac" });
+    check("/transcribe without token gives 401", noTokenT.status === 401, `${noTokenT.status}`);
+    for (const [label, body] of [
+      ['mimeType "video/mp4"', { audio: "AAAA", mimeType: "video/mp4" }],
+      ["audio not base64", { audio: "not base64!", mimeType: "audio/aac" }],
+      ["empty audio", { audio: "", mimeType: "audio/aac" }],
+    ]) {
+      const r = await post("/transcribe", body, { token });
+      check(`/transcribe ${label} gives 400`, r.status === 400 && isJsonError(r), `${r.status} ${r.json?.error ?? r.text}`);
+    }
+    const missing = await post("/chat", { messages: [{ role: "user", content: "hi" }], scenarioId: 999999 }, { token });
+    check("unknown scenarioId gives 404", missing.status === 404 && isJsonError(missing), `${missing.status} ${missing.text}`);
     check("validation failures used no quota", (await usageOf(userC.id)) === 0);
   });
 
