@@ -5,8 +5,13 @@ import * as SecureStore from "expo-secure-store";
 
 const STORAGE_KEY = "andona_preferences";
 
+export type LanguageChoice = "system" | "en" | "fr"; // "system" = follow the phone
+export type ThemeChoice = "system" | "dark" | "light";
+
 const DEFAULTS = {
   autoRead: false, // read every new AI answer aloud
+  language: "system" as LanguageChoice,
+  theme: "system" as ThemeChoice,
 };
 
 export type Preferences = typeof DEFAULTS;

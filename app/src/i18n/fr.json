@@ -43,6 +43,13 @@
   "settings.logout": "Se déconnecter",
   "settings.voice": "Voix",
   "settings.autoRead": "Lire les réponses à voix haute automatiquement",
+  "settings.language": "Langue",
+  "settings.theme": "Thème",
+  "settings.system": "Système",
+  "settings.dark": "Sombre",
+  "settings.light": "Clair",
+  "settings.help": "Aide",
+  "settings.manual": "Manuel d'utilisation",
 
   "chat.title": "Andona",
   "chat.empty": "Posez n'importe quelle question à Andona.",
@@ -100,5 +107,20 @@
   "voice.listening": "J'écoute… touchez ■ pour arrêter",
   "voice.transcribing": "Transcription de votre voix…",
   "voice.micDenied": "Micro refusé. Autorisez-le dans les réglages du téléphone, ou écrivez votre message.",
-  "voice.micFailed": "L'enregistrement a échoué. Veuillez écrire votre message."
+  "voice.micFailed": "L'enregistrement a échoué. Veuillez écrire votre message.",
+
+  "manual.failed": "Impossible d'ouvrir le manuel.",
+  "manual.noViewer": "Aucune application du téléphone ne lit les PDF. Installez un lecteur PDF (par exemple Google Drive) et réessayez.",
+
+  "serverErrors.badLogin": "E-mail ou mot de passe incorrect.",
+  "serverErrors.banned": "Ce compte a été banni.",
+  "serverErrors.emailTaken": "Cet e-mail est déjà utilisé.",
+  "serverErrors.sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+  "serverErrors.tooMany": "Trop de tentatives. Réessayez plus tard.",
+  "serverErrors.dailyLimit": "Limite quotidienne d'IA atteinte ({n} requêtes). Réessayez demain.",
+  "serverErrors.capacity": "Le service d'IA est saturé aujourd'hui. Réessayez demain.",
+  "serverErrors.aiFailed": "L'IA n'a pas pu répondre. Veuillez réessayer.",
+  "serverErrors.noSpeech": "Aucune parole entendue. Réessayez plus près du micro.",
+  "serverErrors.tooShort": "L'enregistrement est trop court. Gardez le micro un peu plus longtemps.",
+  "serverErrors.transcribeFailed": "La transcription a échoué. Veuillez écrire votre message."
 }

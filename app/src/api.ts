@@ -1,5 +1,5 @@
 // All calls from the app to the Andona server go through this file.
-import { t } from "./i18n";
+import { t, TKey } from "./i18n";
 
 // Set in app/.env (see .env.example). Expo copies EXPO_PUBLIC_ variables into the app.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -89,6 +89,30 @@ export function setOnUnauthorized(handler: ((message: string) => void) | null) {
   onUnauthorized = handler;
 }
 
+// ─────────────── Server errors in the app's language ───────────────
+
+// The server writes its errors in English. The ones a user meets in normal use are
+// translated here (matched by how they start); any other message is shown as it is.
+const SERVER_ERRORS: [string, TKey][] = [
+  ["Invalid email or password", "serverErrors.badLogin"],
+  ["This account has been banned", "serverErrors.banned"],
+  ["This email is already registered", "serverErrors.emailTaken"],
+  ["Invalid or expired session", "serverErrors.sessionExpired"],
+  ["Too many attempts", "serverErrors.tooMany"],
+  ["Daily AI limit reached", "serverErrors.dailyLimit"],
+  ["The AI service is at capacity", "serverErrors.capacity"],
+  ["AI request failed", "serverErrors.aiFailed"],
+  ["No speech was heard", "serverErrors.noSpeech"],
+  ["The recording is too short", "serverErrors.tooShort"],
+  ["Transcription failed", "serverErrors.transcribeFailed"],
+];
+
+function translateServerError(message: string) {
+  const known = SERVER_ERRORS.find(([start]) => message.startsWith(start));
+  // {n} = the first number of the message, e.g. the daily limit
+  return known ? t(known[1], { n: message.match(/\d+/)?.[0] ?? "" }) : message;
+}
+
 // ─────────────── One helper for every request ───────────────
 
 type RequestOptions = {
@@ -135,9 +159,10 @@ async function request<T>(path: string, { method = "GET", body }: RequestOptions
     // the session is over, so log out. A wrong password on the Login screen also
     // gives 401, but then no token was sent, so we don't log out.
     const sessionOver = res.status === 401 || (res.status === 403 && message.includes("banned"));
-    if (authToken && sessionOver) onUnauthorized?.(message);
+    const shown = translateServerError(message);
+    if (authToken && sessionOver) onUnauthorized?.(shown);
 
-    throw new Error(message);
+    throw new Error(shown);
   }
 
   return data as T;

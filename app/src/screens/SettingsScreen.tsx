@@ -1,8 +1,9 @@
-import { useMemo } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Alert, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "../auth/AuthContext";
-import { Button } from "../components/ui";
+import { Button, Choice } from "../components/ui";
 import { useI18n } from "../i18n";
+import { openManual } from "../manual";
 import { usePreferences } from "../preferences";
 import { Colors, useTheme } from "../theme";
 
@@ -10,9 +11,21 @@ import { Colors, useTheme } from "../theme";
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
   const { prefs, setPreference } = usePreferences();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const [openingManual, setOpeningManual] = useState(false);
+
+  async function showManual() {
+    setOpeningManual(true);
+    try {
+      await openManual(language); // manual_en.pdf or manual_fr.pdf
+    } catch (e) {
+      Alert.alert(t("settings.manual"), e instanceof Error ? e.message : t("manual.failed"));
+    } finally {
+      setOpeningManual(false);
+    }
+  }
 
   if (!user) return null; // never happens: this screen is only shown when logged in
 
@@ -25,6 +38,29 @@ export default function SettingsScreen() {
         <Row label={t("settings.role")} value={t(user.role === "ADMIN" ? "settings.roleADMIN" : "settings.roleUSER")} styles={styles} last />
       </View>
 
+      {/* Changing these re-renders every screen at once (see i18n/index.ts and theme.ts) */}
+      <Text style={styles.section}>{t("settings.language")}</Text>
+      <Choice
+        options={[
+          { value: "system", label: t("settings.system") },
+          { value: "en", label: "English" },
+          { value: "fr", label: "Français" },
+        ]}
+        value={prefs.language}
+        onChange={(value) => setPreference("language", value)}
+      />
+
+      <Text style={styles.section}>{t("settings.theme")}</Text>
+      <Choice
+        options={[
+          { value: "system", label: t("settings.system") },
+          { value: "dark", label: t("settings.dark") },
+          { value: "light", label: t("settings.light") },
+        ]}
+        value={prefs.theme}
+        onChange={(value) => setPreference("theme", value)}
+      />
+
       <Text style={styles.section}>{t("settings.voice")}</Text>
       <View style={[styles.card, styles.switchRow]}>
         <Text style={styles.switchLabel}>{t("settings.autoRead")}</Text>
@@ -34,6 +70,9 @@ export default function SettingsScreen() {
           trackColor={{ true: colors.accent, false: colors.border }}
         />
       </View>
+
+      <Text style={styles.section}>{t("settings.help")}</Text>
+      <Button title={t("settings.manual")} onPress={showManual} loading={openingManual} variant="outline" />
 
       {/* Logging out deletes the saved token; the navigator then shows the Login screen */}
       <Button title={t("settings.logout")} onPress={logout} variant="danger" style={styles.logout} />

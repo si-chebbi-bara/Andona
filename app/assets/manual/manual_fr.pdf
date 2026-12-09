@@ -1,0 +1,148 @@
+%PDF-1.4
+%âãÏÓ
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Length 4717 >>
+stream
+BT /F2 26 Tf 0.06 0.09 0.16 rg 56.0 760.0 Td (Andona - Manuel d'utilisation) Tj ET
+0.03 0.57 0.7 RG 2 w 56 750.0 m 539 750.0 l S
+BT /F1 12 Tf 0.36 0.4 0.46 rg 56.0 726.0 Td (Votre assistant IA pour apprendre les langues et poser vos questions. Version 1.0,) Tj ET
+BT /F1 12 Tf 0.36 0.4 0.46 rg 56.0 708.0 Td (décembre 2026.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 672.0 Td (1. Qu'est-ce qu'Andona ?) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 652.5 Td (Andona est une application mobile avec un assistant IA. Vous pouvez discuter avec lui de tout,) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 638.0 Td (pratiquer l'anglais ou le français dans de courts jeux de rôle, et utiliser votre voix au lieu d'écrire.) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 618.5 Td (Il existe deux types de comptes. Un apprenant utilise les onglets Chat, Coach et Réglages. Un) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 604.0 Td (administrateur gère en plus les utilisateurs et les scénarios de jeu de rôle.) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 584.5 Td (Les réponses viennent de Google Gemini. Si Gemini n'est pas disponible, le serveur utilise) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 56.0 570.0 Td (automatiquement un modèle d'IA local \(Ollama\). Chaque réponse indique quelle IA l'a écrite.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 534.0 Td (2. Premiers pas) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 514.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 514.5 Td (Ouvrez l'application. Si vous n'avez pas de compte, touchez « Créer un compte » sur l'écran de) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 500.0 Td (connexion.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 480.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 480.5 Td (Saisissez votre nom, une adresse e-mail valide et un mot de passe d'au moins 8 caractères, puis) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 466.0 Td (touchez « S'inscrire ».) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 446.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 446.5 Td (La fois suivante, connectez-vous avec votre e-mail et votre mot de passe. L'application vous garde) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 432.0 Td (connecté, même après sa fermeture, jusqu'à la déconnexion.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 412.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 412.5 Td (Si un administrateur bannit votre compte, vous êtes déconnecté tout de suite et l'écran de connexion) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 398.0 Td (vous explique pourquoi.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 362.0 Td (3. Chat) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 342.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 342.5 Td (Ouvrez l'onglet Chat, écrivez votre question et touchez « Envoyer ».) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 323.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 323.0 Td (Andona répond dans une bulle à gauche. Sous chaque réponse, vous voyez « réponse de Gemini ») Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 308.5 Td (ou « réponse de Ollama ».) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 289.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 289.0 Td (Chaque compte a un nombre de requêtes IA par jour. Quand il est épuisé, l'application vous invite à) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 274.5 Td (revenir demain.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 238.5 Td (4. Coach de langue) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 219.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 219.0 Td (Ouvrez l'onglet Coach. Chaque carte montre une situation \(entretien d'embauche, café,) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 204.5 Td (boulangerie...\), sa langue \(anglais ou français\), son niveau \(A1 à C2\) et votre objectif.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 185.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 185.0 Td (Touchez une carte. Andona joue l'autre personne et parle en premier.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 165.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 165.5 Td (Répondez dans la langue du scénario. Andona répond toujours dans cette langue.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 146.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 146.0 Td (Quand vous faites une erreur, la réponse se termine par un encadré jaune de correction : ce que) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 131.5 Td (vous avez écrit, la version corrigée et une courte explication.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 112.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 112.0 Td (Touchez la flèche de retour pour choisir un autre scénario.) Tj ET
+BT /F1 8.5 Tf 0.36 0.4 0.46 rg 231.5 30 Td (Manuel d'utilisation Andona  -  1 / 2) Tj ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 7 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 3 0 R >>
+endobj
+5 0 obj
+<< /Length 5060 >>
+stream
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 771.0 Td (5. Voix) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 751.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 751.5 Td (Lecture à voix haute : touchez l'icône du haut-parleur sous une réponse pour l'écouter. Touchez-la) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 737.0 Td (encore pour arrêter. Dans le Coach, la voix utilise la langue du scénario.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 717.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 717.5 Td (Lecture automatique : dans Réglages, activez « Lire les réponses à voix haute automatiquement ».) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 698.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 698.0 Td (Parler au lieu d'écrire : touchez le micro, parlez, puis touchez le bouton stop. Vos paroles) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 683.5 Td (apparaissent dans la zone de message. Vérifiez-les, puis touchez « Envoyer ».) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 664.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 664.0 Td (La première fois, le téléphone demande l'autorisation d'utiliser le micro. Un message vocal utilise 2) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 649.5 Td (requêtes IA : une pour comprendre votre voix, une pour la réponse.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 613.5 Td (6. Réglages) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 594.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 594.0 Td (Compte : votre nom, votre e-mail et votre rôle.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 574.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 574.5 Td (Langue : Système \(suit le téléphone\), English ou Français. Tous les textes de l'application changent) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 560.0 Td (aussitôt.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 540.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 540.5 Td (Thème : Système \(suit le téléphone\), Sombre ou Clair.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 521.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 521.0 Td (Manuel d'utilisation : ouvre ce document dans la langue de l'application.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 501.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 501.5 Td (Se déconnecter : oublie votre session sur ce téléphone.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 465.5 Td (7. Pour les administrateurs) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 446.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 446.0 Td (Onglet Utilisateurs : les chiffres en haut montrent tous les comptes, les comptes actifs et bannis, les) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 431.5 Td (requêtes IA du jour, les scénarios et les cours officiels.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 412.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 412.0 Td (Cherchez un utilisateur par nom ou par e-mail. Chaque ligne montre le rôle, le statut et les requêtes) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 397.5 Td (IA du jour.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 378.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 378.0 Td (Bannir ou Débannir un utilisateur, ou Rendre admin / Rendre apprenant. L'application demande une) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 363.5 Td (confirmation. Chaque changement est enregistré dans le journal des actions.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 344.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 344.0 Td (Vous ne pouvez pas vous bannir vous-même ni retirer votre propre rôle d'admin.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 324.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 324.5 Td (Onglet Scénarios : touchez « Ajouter un scénario », remplissez le titre, la langue, le niveau, le rôle) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 310.0 Td (de l'IA, l'objectif de l'apprenant et la première phrase de l'IA, puis enregistrez. L'interrupteur montre) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 295.5 Td (ou cache un scénario aux apprenants.) Tj ET
+BT /F2 15 Tf 0.03 0.57 0.7 rg 56.0 259.5 Td (8. Un problème ?) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 240.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 240.0 Td (« Impossible de joindre le serveur » : le téléphone et l'ordinateur qui fait tourner le serveur doivent) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 225.5 Td (être sur le même Wi-Fi, et le serveur doit être lancé.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 206.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 206.0 Td (« Limite quotidienne d'IA atteinte » : attendez demain \(le compteur repart à zéro chaque nuit\).) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 186.5 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 186.5 Td (« Aucune parole entendue » : parlez plus près du micro, ou écrivez votre message.) Tj ET
+BT /F1 10.5 Tf 0.03 0.57 0.7 rg 58.0 167.0 Td (-) Tj ET
+BT /F1 10.5 Tf 0.06 0.09 0.16 rg 70.0 167.0 Td (Le manuel ne s'ouvre pas : installez une application qui lit les fichiers PDF.) Tj ET
+BT /F1 8.5 Tf 0.36 0.4 0.46 rg 231.5 30 Td (Manuel d'utilisation Andona  -  2 / 2) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 7 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 7 0 R >>
+endobj
+9 0 obj
+<< /Title (Andona - Manuel d'utilisation) /Producer (Andona) >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000112 00000 n 
+0000000214 00000 n 
+0000004983 00000 n 
+0000005119 00000 n 
+0000010231 00000 n 
+0000010367 00000 n 
+0000010430 00000 n 
+0000010479 00000 n 
+trailer
+<< /Size 10 /Root 8 0 R /Info 9 0 R >>
+startxref
+10558
+%%EOF

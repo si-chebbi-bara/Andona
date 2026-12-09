@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Field } from "../components/ui";
@@ -44,6 +44,9 @@ export default function LoginScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {/* One require, three files: the phone picks logo.png, logo@2x.png or logo@3x.png
+            from its screen density (a "resolution qualifier"). The tag in the corner shows which. */}
+        <Image source={require("../../assets/images/logo.png")} style={styles.logo} />
         <Text style={styles.title}>{t("login.title")}</Text>
         <Text style={styles.subtitle}>{t("login.subtitle")}</Text>
 
@@ -88,6 +91,7 @@ const makeStyles = (c: Colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
     content: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 8 },
+    logo: { width: 96, height: 96, alignSelf: "center", marginBottom: 12 },
     title: { color: c.text, fontSize: 28, fontWeight: "700", textAlign: "center" },
     subtitle: { color: c.muted, fontSize: 15, textAlign: "center", marginBottom: 16 },
     notice: {

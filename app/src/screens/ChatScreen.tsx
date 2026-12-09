@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useAudioPlayer } from "expo-audio";
 import { Scenario, sendChat } from "../api";
 import MessageBubble, { Bubble } from "../components/MessageBubble";
 import { useI18n } from "../i18n";
@@ -38,6 +39,9 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
   const { prefs } = usePreferences();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // A short sound when an answer arrives (an audio resource bundled in assets/sounds)
+  const ping = useAudioPlayer(require("../../assets/sounds/reply.wav"));
 
   // Read aloud in the role-play's language, otherwise in the app's language
   const voiceLanguage = scenario?.language ?? language;
@@ -79,8 +83,13 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
       const toSend = history.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
       const { reply, provider } = await sendChat(toSend, scenario?.id);
       setMessages([...history, { role: "assistant", content: reply, provider }]);
-      // "Read answers aloud automatically" (Settings): the new bubble's index is history.length
-      if (prefs.autoRead) toggleSpeak(history.length, reply);
+      // "Read answers aloud automatically" (Settings): the new bubble's index is history.length.
+      // Otherwise play the ping, rewound first so it also plays the second time.
+      if (prefs.autoRead) {
+        toggleSpeak(history.length, reply);
+      } else {
+        ping.seekTo(0).then(() => ping.play()).catch(() => {});
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.genericError"));
     } finally {
