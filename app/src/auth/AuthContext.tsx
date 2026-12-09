@@ -30,7 +30,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     api.setAuthToken(null);
     setUser(null);
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    // If the phone storage fails, the user is still logged out in memory (and the
+    // server refuses an old token once it expires), so the error is ignored.
+    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
   }, []);
 
   // Runs once when the app opens.
