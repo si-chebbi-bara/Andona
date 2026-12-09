@@ -41,6 +41,8 @@
   "settings.roleUSER": "Apprenant",
   "settings.roleADMIN": "Administrateur",
   "settings.logout": "Se déconnecter",
+  "settings.voice": "Voix",
+  "settings.autoRead": "Lire les réponses à voix haute automatiquement",
 
   "chat.title": "Andona",
   "chat.empty": "Posez n'importe quelle question à Andona.",
@@ -89,5 +91,14 @@
 
   "coach.intro": "Choisissez une situation et pratiquez. Andona joue l'autre personne et corrige vos erreurs.",
   "coach.empty": "Aucun scénario pour l'instant. Demandez à un admin d'en ajouter.",
-  "coach.aiPlays": "Andona joue : {role}"
+  "coach.aiPlays": "Andona joue : {role}",
+
+  "voice.readAloud": "Lire à voix haute",
+  "voice.stop": "Arrêter la lecture",
+  "voice.record": "Parler au lieu d'écrire",
+  "voice.stopRecording": "Arrêter et transcrire",
+  "voice.listening": "J'écoute… touchez ■ pour arrêter",
+  "voice.transcribing": "Transcription de votre voix…",
+  "voice.micDenied": "Micro refusé. Autorisez-le dans les réglages du téléphone, ou écrivez votre message.",
+  "voice.micFailed": "L'enregistrement a échoué. Veuillez écrire votre message."
 }

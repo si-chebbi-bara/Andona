@@ -1,6 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "./src/auth/AuthContext";
 import RootNavigator from "./src/navigation/RootNavigator";
+import { PreferencesProvider } from "./src/preferences";
 import { useTheme } from "./src/theme";
 
 // The status bar icons (clock, battery) must contrast with the background:
@@ -12,10 +13,12 @@ function ThemedStatusBar() {
 
 export default function App() {
   return (
-    // AuthProvider holds the logged-in user; every screen below can call useAuth()
-    <AuthProvider>
-      <RootNavigator />
-      <ThemedStatusBar />
-    </AuthProvider>
+    // PreferencesProvider: phone-only settings (usePreferences); AuthProvider: the logged-in user (useAuth)
+    <PreferencesProvider>
+      <AuthProvider>
+        <RootNavigator />
+        <ThemedStatusBar />
+      </AuthProvider>
+    </PreferencesProvider>
   );
 }

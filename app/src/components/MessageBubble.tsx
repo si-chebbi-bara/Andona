@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { ChatMessage } from "../api";
 import { useI18n } from "../i18n";
 import { Colors, useTheme } from "../theme";
@@ -21,7 +22,13 @@ export function splitCorrections(text: string) {
   };
 }
 
-export default function MessageBubble({ message }: { message: Bubble }) {
+type Props = {
+  message: Bubble;
+  speaking?: boolean; // this bubble is being read aloud right now
+  onSpeak?: () => void; // tap on the speaker: read aloud, or stop
+};
+
+export default function MessageBubble({ message, speaking, onSpeak }: Props) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -46,11 +53,18 @@ export default function MessageBubble({ message }: { message: Bubble }) {
         </View>
       ))}
 
-      {message.provider && (
-        <Text style={styles.providerLabel}>
-          {t("chat.answeredBy", { provider: PROVIDER_NAMES[message.provider] ?? message.provider })}
-        </Text>
-      )}
+      <View style={styles.footer}>
+        {onSpeak && (
+          <Pressable onPress={onSpeak} hitSlop={10} accessibilityLabel={t(speaking ? "voice.stop" : "voice.readAloud")}>
+            <Ionicons name={speaking ? "stop-circle" : "volume-high-outline"} size={20} color={colors.accent} />
+          </Pressable>
+        )}
+        {message.provider && (
+          <Text style={styles.providerLabel}>
+            {t("chat.answeredBy", { provider: PROVIDER_NAMES[message.provider] ?? message.provider })}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -71,5 +85,6 @@ const makeStyles = (c: Colors) =>
       paddingHorizontal: 10,
     },
     correctionText: { color: c.warning, fontSize: 14 },
+    footer: { flexDirection: "row", alignItems: "center", gap: 10 },
     providerLabel: { color: c.muted, fontSize: 12 },
   });

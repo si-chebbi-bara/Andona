@@ -4,10 +4,10 @@ import * as ollama from "./ollama.js";
 const providers = { gemini, ollama };
 
 // The request was cut by our AbortSignal.timeout: the provider may still have billed it.
-const isTimeout = (e) => e?.name === "TimeoutError" || e?.name === "AbortError";
+export const isTimeout = (e) => e?.name === "TimeoutError" || e?.name === "AbortError";
 // Provider-side trouble the user can't cause: rate limited, server error, or no connection.
 // (Node's fetch throws TypeError "fetch failed" for ECONNREFUSED, DNS errors, ...)
-const isOutage = (e) => e?.status === 429 || e?.status >= 500 || (e instanceof TypeError && e.message === "fetch failed");
+export const isOutage = (e) => e?.status === 429 || e?.status >= 500 || (e instanceof TypeError && e.message === "fetch failed");
 
 // system (optional): instructions written by the server (e.g. the coach prompt).
 // It is added as a first { role: "system" } message: gemini.js turns it into Gemini's

@@ -1,13 +1,15 @@
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "../components/ui";
 import { useI18n } from "../i18n";
+import { usePreferences } from "../preferences";
 import { Colors, useTheme } from "../theme";
 
-// Who is logged in, and the Logout button.
+// Who is logged in, the phone-only preferences, and the Logout button.
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
+  const { prefs, setPreference } = usePreferences();
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -21,6 +23,16 @@ export default function SettingsScreen() {
         <Row label={t("settings.name")} value={user.name} styles={styles} />
         <Row label={t("settings.email")} value={user.email} styles={styles} />
         <Row label={t("settings.role")} value={t(user.role === "ADMIN" ? "settings.roleADMIN" : "settings.roleUSER")} styles={styles} last />
+      </View>
+
+      <Text style={styles.section}>{t("settings.voice")}</Text>
+      <View style={[styles.card, styles.switchRow]}>
+        <Text style={styles.switchLabel}>{t("settings.autoRead")}</Text>
+        <Switch
+          value={prefs.autoRead}
+          onValueChange={(value) => setPreference("autoRead", value)}
+          trackColor={{ true: colors.accent, false: colors.border }}
+        />
       </View>
 
       {/* Logging out deletes the saved token; the navigator then shows the Login screen */}
@@ -53,5 +65,7 @@ const makeStyles = (c: Colors) =>
     rowBorder: { borderBottomWidth: 1, borderColor: c.border },
     label: { color: c.muted, fontSize: 15 },
     value: { color: c.text, fontSize: 15, flexShrink: 1 },
+    switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, gap: 12 },
+    switchLabel: { color: c.text, fontSize: 15, flexShrink: 1 },
     logout: { marginTop: 24 },
   });

@@ -41,6 +41,8 @@
   "settings.roleUSER": "Learner",
   "settings.roleADMIN": "Administrator",
   "settings.logout": "Log out",
+  "settings.voice": "Voice",
+  "settings.autoRead": "Read answers aloud automatically",
 
   "chat.title": "Andona",
   "chat.empty": "Ask Andona anything.",
@@ -89,5 +91,14 @@
 
   "coach.intro": "Pick a situation and practise. Andona plays the other person and corrects your mistakes.",
   "coach.empty": "No scenario yet. Ask an admin to add one.",
-  "coach.aiPlays": "Andona plays: {role}"
+  "coach.aiPlays": "Andona plays: {role}",
+
+  "voice.readAloud": "Read aloud",
+  "voice.stop": "Stop reading",
+  "voice.record": "Speak instead of typing",
+  "voice.stopRecording": "Stop and transcribe",
+  "voice.listening": "Listening… tap ■ to stop",
+  "voice.transcribing": "Turning your voice into text…",
+  "voice.micDenied": "Microphone permission denied. Allow it in the phone settings, or type your message.",
+  "voice.micFailed": "The recording failed. Please type your message."
 }

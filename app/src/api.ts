@@ -170,6 +170,12 @@ export function sendChat(messages: ChatMessage[], scenarioId?: number) {
   });
 }
 
+// Sends a voice recording (base64) to POST /transcribe and returns the text heard.
+export async function transcribe(audio: string, mimeType: string): Promise<string> {
+  const data = await request<{ text: string }>("/transcribe", { method: "POST", body: { audio, mimeType } });
+  return data.text;
+}
+
 // ─────────────── Language Coach ───────────────
 
 // The active role-play scenarios

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -10,11 +10,14 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { Scenario, sendChat } from "../api";
 import MessageBubble, { Bubble } from "../components/MessageBubble";
 import { useI18n } from "../i18n";
+import { usePreferences } from "../preferences";
 import { Colors, useTheme } from "../theme";
+import { speak, stopSpeaking, useVoiceInput } from "../voice";
 
 // One chat screen for two uses:
 //  - the Chat tab: a free conversation with Andona (no scenario)
@@ -28,10 +31,37 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null); // bubble read aloud now
+  const listRef = useRef<FlatList<Bubble>>(null);
   const headerHeight = useHeaderHeight(); // works in a stack and in the tabs
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const { prefs } = usePreferences();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // Read aloud in the role-play's language, otherwise in the app's language
+  const voiceLanguage = scenario?.language ?? language;
+
+  // The mic: the text heard is added to the input box, so the user can fix it before sending
+  const mic = useVoiceInput(
+    (text) => setInput((current) => (current.trim() ? `${current.trim()} ${text}` : text)),
+    setError
+  );
+
+  // Stop the voice when the screen closes (e.g. back from a role-play)
+  useEffect(() => stopSpeaking, []);
+
+  // Tap on a speaker: read that bubble, or stop if it is the one being read.
+  function toggleSpeak(index: number, text: string) {
+    if (speakingIndex === index) {
+      stopSpeaking();
+      setSpeakingIndex(null);
+      return;
+    }
+    setSpeakingIndex(index);
+    // When it ends, clear the icon, unless another bubble has started meanwhile
+    speak(text, voiceLanguage, () => setSpeakingIndex((current) => (current === index ? null : current)));
+  }
 
   async function handleSend() {
     const text = input.trim();
@@ -49,6 +79,8 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
       const toSend = history.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
       const { reply, provider } = await sendChat(toSend, scenario?.id);
       setMessages([...history, { role: "assistant", content: reply, provider }]);
+      // "Read answers aloud automatically" (Settings): the new bubble's index is history.length
+      if (prefs.autoRead) toggleSpeak(history.length, reply);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.genericError"));
     } finally {
@@ -56,7 +88,8 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
     }
   }
 
-  const canSend = input.trim().length > 0 && !loading;
+  const busy = loading || mic.state !== "idle";
+  const canSend = input.trim().length > 0 && !busy;
 
   return (
     <KeyboardAvoidingView
@@ -65,10 +98,19 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
       keyboardVerticalOffset={headerHeight}
     >
       <FlatList
+        ref={listRef}
         data={messages}
-        renderItem={({ item }) => <MessageBubble message={item} />}
+        renderItem={({ item, index }) => (
+          <MessageBubble
+            message={item}
+            speaking={speakingIndex === index}
+            onSpeak={item.role === "assistant" ? () => toggleSpeak(index, item.content) : undefined}
+          />
+        )}
         keyExtractor={(_, index) => String(index)}
         contentContainerStyle={styles.list}
+        // Keep the newest message in view
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
         ListFooterComponent={
           loading ? (
@@ -83,12 +125,33 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.inputBar}>
+        {/* Mic: tap to record, tap again to stop and turn the speech into text */}
+        <Pressable
+          style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
+          onPress={mic.toggle}
+          disabled={loading || mic.state === "transcribing"}
+          accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
+        >
+          {mic.state === "transcribing" ? (
+            <ActivityIndicator size="small" color={colors.accent} />
+          ) : (
+            <Ionicons
+              name={mic.state === "recording" ? "stop" : "mic-outline"}
+              size={22}
+              color={mic.state === "recording" ? colors.onAccent : colors.accent}
+            />
+          )}
+        </Pressable>
+
         <TextInput
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder={t("chat.placeholder")}
-          placeholderTextColor={colors.muted}
+          placeholder={t(
+            mic.state === "recording" ? "voice.listening" : mic.state === "transcribing" ? "voice.transcribing" : "chat.placeholder"
+          )}
+          placeholderTextColor={mic.state === "recording" ? colors.error : colors.muted}
+          editable={mic.state === "idle"}
           multiline
         />
         <Pressable style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
@@ -126,6 +189,16 @@ const makeStyles = (c: Colors) =>
       borderColor: c.border,
       backgroundColor: c.surface,
     },
+    micButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: 1,
+      borderColor: c.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    micRecording: { backgroundColor: c.error, borderColor: c.error },
     input: {
       flex: 1,
       maxHeight: 120,
