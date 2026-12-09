@@ -11,17 +11,20 @@ import {
   View,
 } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { ChatMessage, sendChat } from "../api";
+import { Scenario, sendChat } from "../api";
+import MessageBubble, { Bubble } from "../components/MessageBubble";
 import { useI18n } from "../i18n";
 import { Colors, useTheme } from "../theme";
 
-// A message on screen: the text plus which AI answered (only for AI replies)
-type Bubble = ChatMessage & { provider?: string };
-
-const PROVIDER_NAMES: Record<string, string> = { gemini: "Gemini", ollama: "Ollama" };
-
-export default function ChatScreen() {
-  const [messages, setMessages] = useState<Bubble[]>([]);
+// One chat screen for two uses:
+//  - the Chat tab: a free conversation with Andona (no scenario)
+//  - the Coach tab: a role-play, when `scenario` is given (see CoachStack)
+export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
+  // In a role-play the AI speaks first: its opening line is shown at once,
+  // marked `local` because the server already has it in the coach prompt.
+  const [messages, setMessages] = useState<Bubble[]>(() =>
+    scenario ? [{ role: "assistant", content: scenario.openingLine, local: true }] : []
+  );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,28 +45,15 @@ export default function ChatScreen() {
     setLoading(true);
 
     try {
-      // Send only role + content: the server doesn't need our provider labels
-      const { reply, provider } = await sendChat(history.map(({ role, content }) => ({ role, content })));
+      // Send only role + content (not our provider labels), and not the local opening line
+      const toSend = history.filter((m) => !m.local).map(({ role, content }) => ({ role, content }));
+      const { reply, provider } = await sendChat(toSend, scenario?.id);
       setMessages([...history, { role: "assistant", content: reply, provider }]);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.genericError"));
     } finally {
       setLoading(false);
     }
-  }
-
-  function renderBubble({ item }: { item: Bubble }) {
-    const isUser = item.role === "user";
-    return (
-      <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
-        <Text style={isUser ? styles.userText : styles.aiText}>{item.content}</Text>
-        {item.provider && (
-          <Text style={styles.providerLabel}>
-            {t("chat.answeredBy", { provider: PROVIDER_NAMES[item.provider] ?? item.provider })}
-          </Text>
-        )}
-      </View>
-    );
   }
 
   const canSend = input.trim().length > 0 && !loading;
@@ -76,15 +66,15 @@ export default function ChatScreen() {
     >
       <FlatList
         data={messages}
-        renderItem={renderBubble}
+        renderItem={({ item }) => <MessageBubble message={item} />}
         keyExtractor={(_, index) => String(index)}
         contentContainerStyle={styles.list}
         ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
         ListFooterComponent={
           loading ? (
-            <View style={[styles.bubble, styles.aiBubble, styles.thinking]}>
+            <View style={styles.thinking}>
               <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.aiText}>{t("chat.thinking")}</Text>
+              <Text style={styles.thinkingText}>{t("chat.thinking")}</Text>
             </View>
           ) : undefined
         }
@@ -114,18 +104,18 @@ const makeStyles = (c: Colors) =>
     container: { flex: 1, backgroundColor: c.background },
     list: { padding: 16, gap: 10, flexGrow: 1 },
     empty: { color: c.muted, textAlign: "center", marginTop: 40 },
-    bubble: { maxWidth: "80%", padding: 12, borderRadius: 16 },
-    userBubble: { alignSelf: "flex-end", backgroundColor: c.accent },
-    aiBubble: {
+    thinking: {
       alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      padding: 12,
+      borderRadius: 16,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,
     },
-    userText: { color: c.onAccent, fontSize: 16 },
-    aiText: { color: c.text, fontSize: 16 },
-    providerLabel: { color: c.muted, fontSize: 12, marginTop: 6 },
-    thinking: { flexDirection: "row", alignItems: "center", gap: 8 },
+    thinkingText: { color: c.text, fontSize: 16 },
     error: { color: c.error, paddingHorizontal: 16, paddingVertical: 8 },
     inputBar: {
       flexDirection: "row",

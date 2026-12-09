@@ -49,8 +49,6 @@
   "chat.thinking": "Réflexion…",
   "chat.answeredBy": "réponse de {provider}",
 
-  "coach.soon": "Les jeux de rôle arrivent bientôt.",
-
   "users.statUsers": "Comptes",
   "users.statActive": "Actifs",
   "users.statBanned": "Bannis",
@@ -87,5 +85,9 @@
   "scenarios.fillAll": "Veuillez remplir tous les champs.",
   "scenarios.active": "Visible par les apprenants",
   "scenarios.empty": "Aucun scénario pour l'instant.",
-  "scenarios.goalLabel": "Objectif : {goal}"
+  "scenarios.goalLabel": "Objectif : {goal}",
+
+  "coach.intro": "Choisissez une situation et pratiquez. Andona joue l'autre personne et corrige vos erreurs.",
+  "coach.empty": "Aucun scénario pour l'instant. Demandez à un admin d'en ajouter.",
+  "coach.aiPlays": "Andona joue : {role}"
 }

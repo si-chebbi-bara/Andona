@@ -5,6 +5,8 @@
 const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 20000;
 
 export async function chat(messages) {
+  // Gemini has no "system" role in `contents`: system messages (the coach prompt
+  // added by llm/index.js) go to the separate systemInstruction field instead.
   const systemText = messages
     .filter((m) => m.role === "system")
     .map((m) => m.content)

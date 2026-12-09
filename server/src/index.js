@@ -3,6 +3,8 @@ import cors from "cors";
 import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
+import scenariosRouter from "./routes/scenarios.js";
+import { loadScenario, buildCoachPrompt } from "./coach.js";
 import { requireAuth, requireAdmin } from "./auth/middleware.js";
 import { reserveDailyUnit, refundUnit } from "./usage.js";
 import { assertEnv } from "./env.js";
@@ -41,9 +43,12 @@ app.get("/health", (req, res) => {
 // The parser runs before the limiters, because loginEmailLimiter reads req.body.email.
 app.use("/auth", express.json({ limit: "10kb" }), authRouter);
 
-// Needs a login. Body: { messages: [{ role, content }], provider?: "gemini" | "ollama" }
+// Active role-play scenarios for the Coach tab (any logged-in user, no body).
+app.use("/scenarios", requireAuth, scenariosRouter);
+
+// Needs a login. Body: { messages: [{ role, content }], provider?: "gemini" | "ollama", scenarioId? }
 // Order matters: who are you -> not too fast -> parse (150 KB fits 30 x 4000 chars)
-// -> body valid -> reserve a unit of today's quota -> call the AI.
+// -> body valid -> scenario exists (if any) -> reserve a unit of today's quota -> call the AI.
 // Auth and the burst limiter only read headers and req.user, so they run BEFORE the
 // parser: strangers and spammers are rejected without us parsing up to 150 KB.
 app.post(
@@ -52,12 +57,15 @@ app.post(
   chatBurstLimiter,
   express.json({ limit: "150kb" }),
   validateChatBody,
+  loadScenario,
   reserveDailyUnit,
   async (req, res) => {
-    // validateChatBody already cleaned the body: only these two fields exist.
+    // validateChatBody already cleaned the body: only these fields exist.
     const { messages, provider } = req.body;
     try {
-      const result = await chat(messages, provider); // { reply, provider }
+      // In a role-play, the server adds the coach instructions as a system prompt
+      const system = req.scenario ? await buildCoachPrompt(req.scenario) : undefined;
+      const result = await chat(messages, provider, system); // { reply, provider }
       res.json(result);
     } catch (error) {
       console.error("All AI providers failed:", error.message);

@@ -1,9 +1,9 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import ChatScreen from "../screens/ChatScreen";
-import CoachScreen from "../screens/CoachScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
+import CoachStack from "./CoachStack";
 import { tabIcon } from "./tabIcon";
 import type { UserTabParamList } from "./types";
 
@@ -30,8 +30,9 @@ export default function UserTabs() {
       />
       <Tab.Screen
         name="Coach"
-        component={CoachScreen}
-        options={{ title: t("tabs.coach"), tabBarIcon: tabIcon("school-outline") }}
+        component={CoachStack}
+        // The stack inside draws its own header (with the back arrow), so the tab hides its one
+        options={{ title: t("tabs.coach"), headerShown: false, tabBarIcon: tabIcon("school-outline") }}
       />
       <Tab.Screen
         name="Settings"

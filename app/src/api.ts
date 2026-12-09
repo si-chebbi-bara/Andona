@@ -162,11 +162,20 @@ export async function getMe(): Promise<User> {
 // ─────────────── Chat ───────────────
 
 // Sends the end of the conversation to POST /chat and returns the AI's answer.
-export function sendChat(messages: ChatMessage[]) {
+// With a scenarioId the server answers as the Language Coach of that role-play.
+export function sendChat(messages: ChatMessage[], scenarioId?: number) {
   return request<ChatResult>("/chat", {
     method: "POST",
-    body: { messages: messages.slice(-MAX_CHAT_MESSAGES) },
+    body: { messages: messages.slice(-MAX_CHAT_MESSAGES), scenarioId },
   });
+}
+
+// ─────────────── Language Coach ───────────────
+
+// The active role-play scenarios
+export async function getScenarios(): Promise<Scenario[]> {
+  const data = await request<{ scenarios: Scenario[] }>("/scenarios");
+  return data.scenarios;
 }
 // ─────────────── Admin (the server refuses these for non-admins) ───────────────
 

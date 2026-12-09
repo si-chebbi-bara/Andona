@@ -9,8 +9,12 @@ const isTimeout = (e) => e?.name === "TimeoutError" || e?.name === "AbortError";
 // (Node's fetch throws TypeError "fetch failed" for ECONNREFUSED, DNS errors, ...)
 const isOutage = (e) => e?.status === 429 || e?.status >= 500 || (e instanceof TypeError && e.message === "fetch failed");
 
-export async function chat(messages, preferred) {
+// system (optional): instructions written by the server (e.g. the coach prompt).
+// It is added as a first { role: "system" } message: gemini.js turns it into Gemini's
+// systemInstruction, and Ollama understands "system" messages natively.
+export async function chat(messages, preferred, system) {
   const first = preferred || process.env.DEFAULT_PROVIDER || "gemini";
+  const fullMessages = system ? [{ role: "system", content: system }, ...messages] : messages;
 
   // hasOwn, not providers[first]: "constructor" or "toString" must not count as providers
   if (!Object.hasOwn(providers, first)) {
@@ -22,7 +26,7 @@ export async function chat(messages, preferred) {
   const errors = [];
   for (const name of order) {
     try {
-      const reply = await providers[name].chat(messages);
+      const reply = await providers[name].chat(fullMessages);
       return { reply, provider: name };
     } catch (err) {
       console.error(`Provider ${name} failed:`, err.message);

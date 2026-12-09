@@ -49,8 +49,6 @@
   "chat.thinking": "Thinking…",
   "chat.answeredBy": "answered by {provider}",
 
-  "coach.soon": "Role-play scenarios are coming soon.",
-
   "users.statUsers": "Users",
   "users.statActive": "Active",
   "users.statBanned": "Banned",
@@ -87,5 +85,9 @@
   "scenarios.fillAll": "Please fill in every field.",
   "scenarios.active": "Visible to learners",
   "scenarios.empty": "No scenario yet.",
-  "scenarios.goalLabel": "Goal: {goal}"
+  "scenarios.goalLabel": "Goal: {goal}",
+
+  "coach.intro": "Pick a situation and practise. Andona plays the other person and corrects your mistakes.",
+  "coach.empty": "No scenario yet. Ask an admin to add one.",
+  "coach.aiPlays": "Andona plays: {role}"
 }

@@ -1,5 +1,6 @@
 // Checks and cleans the /chat body BEFORE we spend any quota or AI tokens.
-// After this runs, req.body is exactly { messages: [{ role, content }], provider }.
+// After this runs, req.body is exactly { messages: [{ role, content }], provider },
+// plus scenarioId when the app is in a Language Coach role-play.
 
 const MAX_MESSAGES = 30;
 const MAX_CONTENT_LENGTH = 4000;
@@ -22,7 +23,7 @@ export function validateChatBody(req, res, next) {
     return fail(res, "Expected a JSON object body.");
   }
 
-  const { messages, provider } = body;
+  const { messages, provider, scenarioId } = body;
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > MAX_MESSAGES) {
     return fail(res, `messages must be an array of 1 to ${MAX_MESSAGES} items.`);
   }
@@ -56,10 +57,16 @@ export function validateChatBody(req, res, next) {
     return fail(res, 'provider must be "gemini" or "ollama".');
   }
 
+  // Only the id is checked here; coach.js checks the scenario exists and is active.
+  if (scenarioId !== undefined && !(Number.isInteger(scenarioId) && scenarioId > 0)) {
+    return fail(res, "scenarioId must be a positive integer.");
+  }
+
   req.body = {
     messages: clean,
     // In production the server decides the provider; the client's choice is ignored.
     provider: process.env.NODE_ENV === "production" ? undefined : provider,
   };
+  if (scenarioId !== undefined) req.body.scenarioId = scenarioId;
   next();
 }

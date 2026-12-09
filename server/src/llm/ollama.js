@@ -6,7 +6,9 @@ export async function chat(messages) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: process.env.OLLAMA_MODEL,
-      messages, // Ollama uses the same { role, content } format as we do
+      // Ollama uses the same { role, content } format as we do, including a first
+      // "system" message (the coach prompt added by llm/index.js)
+      messages,
       stream: false, // get the whole answer in one response
       options: { num_predict: 512 }, // max tokens in the reply (must be inside "options")
     }),
