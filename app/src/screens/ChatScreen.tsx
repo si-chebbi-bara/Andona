@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { ChatMessage, sendChat } from "../api";
-import { colors } from "../theme";
+import { useI18n } from "../i18n";
+import { Colors, useTheme } from "../theme";
 
 // A message on screen: the text plus which AI answered (only for AI replies)
 type Bubble = ChatMessage & { provider?: string };
@@ -24,7 +25,10 @@ export default function ChatScreen() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const headerHeight = useHeaderHeight();
+  const headerHeight = useHeaderHeight(); // works in a stack and in the tabs
+  const { t } = useI18n();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   async function handleSend() {
     const text = input.trim();
@@ -39,12 +43,10 @@ export default function ChatScreen() {
 
     try {
       // Send only role + content: the server doesn't need our provider labels
-      const { reply, provider } = await sendChat(
-        history.map(({ role, content }) => ({ role, content }))
-      );
+      const { reply, provider } = await sendChat(history.map(({ role, content }) => ({ role, content })));
       setMessages([...history, { role: "assistant", content: reply, provider }]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("common.genericError"));
     } finally {
       setLoading(false);
     }
@@ -57,7 +59,7 @@ export default function ChatScreen() {
         <Text style={isUser ? styles.userText : styles.aiText}>{item.content}</Text>
         {item.provider && (
           <Text style={styles.providerLabel}>
-            answered by {PROVIDER_NAMES[item.provider] ?? item.provider}
+            {t("chat.answeredBy", { provider: PROVIDER_NAMES[item.provider] ?? item.provider })}
           </Text>
         )}
       </View>
@@ -77,12 +79,12 @@ export default function ChatScreen() {
         renderItem={renderBubble}
         keyExtractor={(_, index) => String(index)}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Ask Andona anything.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
         ListFooterComponent={
           loading ? (
             <View style={[styles.bubble, styles.aiBubble, styles.thinking]}>
               <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.aiText}>Thinking…</Text>
+              <Text style={styles.aiText}>{t("chat.thinking")}</Text>
             </View>
           ) : undefined
         }
@@ -95,64 +97,61 @@ export default function ChatScreen() {
           style={styles.input}
           value={input}
           onChangeText={setInput}
-          placeholder="Type a message"
+          placeholder={t("chat.placeholder")}
           placeholderTextColor={colors.muted}
           multiline
         />
-        <Pressable
-          style={[styles.sendButton, !canSend && styles.sendDisabled]}
-          onPress={handleSend}
-          disabled={!canSend}
-        >
-          <Text style={styles.sendText}>Send</Text>
+        <Pressable style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
+          <Text style={styles.sendText}>{t("chat.send")}</Text>
         </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  list: { padding: 16, gap: 10, flexGrow: 1 },
-  empty: { color: colors.muted, textAlign: "center", marginTop: 40 },
-  bubble: { maxWidth: "80%", padding: 12, borderRadius: 16 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: colors.accent },
-  aiBubble: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  userText: { color: colors.onAccent, fontSize: 16 },
-  aiText: { color: colors.text, fontSize: 16 },
-  providerLabel: { color: colors.muted, fontSize: 12, marginTop: 6 },
-  thinking: { flexDirection: "row", alignItems: "center", gap: 8 },
-  error: { color: colors.error, paddingHorizontal: 16, paddingVertical: 8 },
-  inputBar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    padding: 12,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-    color: colors.text,
-    backgroundColor: colors.background,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 16,
-  },
-  sendButton: {
-    backgroundColor: colors.accent,
-    borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  sendDisabled: { opacity: 0.4 },
-  sendText: { color: colors.onAccent, fontWeight: "600" },
-});
+const makeStyles = (c: Colors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.background },
+    list: { padding: 16, gap: 10, flexGrow: 1 },
+    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
+    bubble: { maxWidth: "80%", padding: 12, borderRadius: 16 },
+    userBubble: { alignSelf: "flex-end", backgroundColor: c.accent },
+    aiBubble: {
+      alignSelf: "flex-start",
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    userText: { color: c.onAccent, fontSize: 16 },
+    aiText: { color: c.text, fontSize: 16 },
+    providerLabel: { color: c.muted, fontSize: 12, marginTop: 6 },
+    thinking: { flexDirection: "row", alignItems: "center", gap: 8 },
+    error: { color: c.error, paddingHorizontal: 16, paddingVertical: 8 },
+    inputBar: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 8,
+      padding: 12,
+      borderTopWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    input: {
+      flex: 1,
+      maxHeight: 120,
+      color: c.text,
+      backgroundColor: c.background,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      fontSize: 16,
+    },
+    sendButton: {
+      backgroundColor: c.accent,
+      borderRadius: 20,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+    },
+    sendDisabled: { opacity: 0.4 },
+    sendText: { color: c.onAccent, fontWeight: "600" },
+  });

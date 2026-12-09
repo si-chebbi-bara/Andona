@@ -10,9 +10,11 @@ const TOKEN_KEY = "andona_token";
 type AuthState = {
   user: User | null; // null = nobody logged in
   loading: boolean; // true while we check the saved token at startup
+  notice: string | null; // why the session ended (banned, expired), shown on the Login screen
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  clearNotice: () => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Forget the session everywhere: memory, api.ts and secure storage.
   // Setting user to null makes the navigator show the Login screen.
@@ -32,8 +35,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Runs once when the app opens.
   useEffect(() => {
-    // If the server refuses our token later (expired, banned), log out.
-    api.setOnUnauthorized(() => {
+    // If the server refuses our token later (expired, banned), log out
+    // and keep the server's message so the Login screen can explain why.
+    api.setOnUnauthorized((message) => {
+      setNotice(message);
       logout();
     });
 
@@ -64,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Save a new session after login or register.
   async function saveSession({ token, user }: AuthResult) {
+    setNotice(null);
     await SecureStore.setItemAsync(TOKEN_KEY, token);
     api.setAuthToken(token);
     setUser(user);
@@ -78,10 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveSession(await api.register(name, email, password));
   }, []);
 
+  const clearNotice = useCallback(() => setNotice(null), []);
+
   // useMemo: screens only re-render when one of these values really changes
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout]
+    () => ({ user, loading, notice, login, register, logout, clearNotice }),
+    [user, loading, notice, login, register, logout, clearNotice]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

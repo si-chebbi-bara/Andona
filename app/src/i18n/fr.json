@@ -1,0 +1,52 @@
+{
+  "common.retry": "Réessayer",
+  "common.cancel": "Annuler",
+  "common.genericError": "Une erreur est survenue.",
+
+  "errors.noApiUrl": "EXPO_PUBLIC_API_URL n'est pas défini. Créez app/.env à partir de .env.example.",
+  "errors.network": "Impossible de joindre le serveur {url}. Vérifiez le Wi-Fi et que le serveur est lancé.",
+  "errors.server": "Erreur du serveur {status}",
+
+  "tabs.chat": "Chat",
+  "tabs.coach": "Coach",
+  "tabs.settings": "Réglages",
+  "tabs.users": "Utilisateurs",
+
+  "login.title": "Bon retour",
+  "login.subtitle": "Connectez-vous pour continuer avec Andona.",
+  "login.email": "E-mail",
+  "login.password": "Mot de passe",
+  "login.submit": "Se connecter",
+  "login.noAccount": "Pas encore de compte ?",
+  "login.toRegister": "Créer un compte",
+
+  "register.title": "Créer votre compte",
+  "register.subtitle": "Pratiquez les langues et posez vos questions à Andona.",
+  "register.name": "Nom",
+  "register.submit": "S'inscrire",
+  "register.haveAccount": "Vous avez déjà un compte ?",
+  "register.toLogin": "Se connecter",
+
+  "validation.nameRequired": "Veuillez saisir votre nom.",
+  "validation.emailInvalid": "Veuillez saisir une adresse e-mail valide.",
+  "validation.passwordShort": "Le mot de passe doit contenir au moins 8 caractères.",
+  "validation.passwordRequired": "Veuillez saisir votre mot de passe.",
+
+  "settings.account": "Compte",
+  "settings.name": "Nom",
+  "settings.email": "E-mail",
+  "settings.role": "Rôle",
+  "settings.roleUSER": "Apprenant",
+  "settings.roleADMIN": "Administrateur",
+  "settings.logout": "Se déconnecter",
+
+  "chat.title": "Andona",
+  "chat.empty": "Posez n'importe quelle question à Andona.",
+  "chat.placeholder": "Écrivez un message",
+  "chat.send": "Envoyer",
+  "chat.thinking": "Réflexion…",
+  "chat.answeredBy": "réponse de {provider}",
+
+  "coach.soon": "Les jeux de rôle arrivent bientôt.",
+  "users.soon": "La gestion des utilisateurs arrive bientôt."
+}

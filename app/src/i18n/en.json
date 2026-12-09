@@ -1,0 +1,52 @@
+{
+  "common.retry": "Try again",
+  "common.cancel": "Cancel",
+  "common.genericError": "Something went wrong.",
+
+  "errors.noApiUrl": "EXPO_PUBLIC_API_URL is not set. Create app/.env from .env.example.",
+  "errors.network": "Can't reach the server at {url}. Check Wi-Fi and that the server is running.",
+  "errors.server": "Server error {status}",
+
+  "tabs.chat": "Chat",
+  "tabs.coach": "Coach",
+  "tabs.settings": "Settings",
+  "tabs.users": "Users",
+
+  "login.title": "Welcome back",
+  "login.subtitle": "Log in to keep learning with Andona.",
+  "login.email": "Email",
+  "login.password": "Password",
+  "login.submit": "Log in",
+  "login.noAccount": "No account yet?",
+  "login.toRegister": "Create one",
+
+  "register.title": "Create your account",
+  "register.subtitle": "Practise languages and ask questions to Andona.",
+  "register.name": "Name",
+  "register.submit": "Sign up",
+  "register.haveAccount": "Already have an account?",
+  "register.toLogin": "Log in",
+
+  "validation.nameRequired": "Please enter your name.",
+  "validation.emailInvalid": "Please enter a valid email address.",
+  "validation.passwordShort": "The password must be at least 8 characters.",
+  "validation.passwordRequired": "Please enter your password.",
+
+  "settings.account": "Account",
+  "settings.name": "Name",
+  "settings.email": "Email",
+  "settings.role": "Role",
+  "settings.roleUSER": "Learner",
+  "settings.roleADMIN": "Administrator",
+  "settings.logout": "Log out",
+
+  "chat.title": "Andona",
+  "chat.empty": "Ask Andona anything.",
+  "chat.placeholder": "Type a message",
+  "chat.send": "Send",
+  "chat.thinking": "Thinking…",
+  "chat.answeredBy": "answered by {provider}",
+
+  "coach.soon": "Role-play scenarios are coming soon.",
+  "users.soon": "User management is coming soon."
+}

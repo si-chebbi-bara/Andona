@@ -1,4 +1,5 @@
 // All calls from the app to the Andona server go through this file.
+import { t } from "./i18n";
 
 // Set in app/.env (see .env.example). Expo copies EXPO_PUBLIC_ variables into the app.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -40,15 +41,15 @@ export type ChatResult = {
 // AuthContext saves it in secure storage and puts it here at startup.
 let authToken: string | null = null;
 
-// Called when the server says the session is no longer valid.
-// AuthContext plugs "log out" into it.
-let onUnauthorized: (() => void) | null = null;
+// Called when the server says the session is no longer valid, with its message.
+// AuthContext plugs "log out and show this message" into it.
+let onUnauthorized: ((message: string) => void) | null = null;
 
 export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
-export function setOnUnauthorized(handler: (() => void) | null) {
+export function setOnUnauthorized(handler: ((message: string) => void) | null) {
   onUnauthorized = handler;
 }
 
@@ -63,7 +64,7 @@ type RequestOptions = {
 // Throws an Error with a message the screens can show as is.
 async function request<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
   if (!API_URL) {
-    throw new Error("EXPO_PUBLIC_API_URL is not set. Create app/.env from .env.example.");
+    throw new Error(t("errors.noApiUrl"));
   }
 
   const headers: Record<string, string> = {};
@@ -84,7 +85,7 @@ async function request<T>(path: string, { method = "GET", body }: RequestOptions
     });
   } catch {
     // fetch only throws when there is no answer at all (wrong IP, server off, timeout)
-    throw new Error(`Can't reach the server at ${API_URL}. Check Wi-Fi and that the server is running.`);
+    throw new Error(t("errors.network", { url: API_URL }));
   } finally {
     clearTimeout(timer);
   }
@@ -92,13 +93,13 @@ async function request<T>(path: string, { method = "GET", body }: RequestOptions
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    const message: string = data.error ?? `Server error ${res.status}`;
+    const message: string = data.error ?? t("errors.server", { status: res.status });
 
     // We sent a token and the server refused it (expired, deleted account, banned):
     // the session is over, so log out. A wrong password on the Login screen also
     // gives 401, but then no token was sent, so we don't log out.
     const sessionOver = res.status === 401 || (res.status === 403 && message.includes("banned"));
-    if (authToken && sessionOver) onUnauthorized?.();
+    if (authToken && sessionOver) onUnauthorized?.(message);
 
     throw new Error(message);
   }
