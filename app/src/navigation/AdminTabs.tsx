@@ -1,6 +1,7 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import ChatScreen from "../screens/ChatScreen";
 import SettingsScreen from "../screens/SettingsScreen";
+import ScenariosScreen from "../screens/admin/ScenariosScreen";
 import UsersScreen from "../screens/admin/UsersScreen";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
@@ -27,6 +28,11 @@ export default function AdminTabs() {
         name="Users"
         component={UsersScreen}
         options={{ title: t("tabs.users"), tabBarIcon: tabIcon("people-outline") }}
+      />
+      <Tab.Screen
+        name="Scenarios"
+        component={ScenariosScreen}
+        options={{ title: t("tabs.scenarios"), tabBarIcon: tabIcon("albums-outline") }}
       />
       <Tab.Screen
         name="Chat"

@@ -16,6 +16,7 @@ export type UserTabParamList = {
 // Bottom tabs for an administrator (role ADMIN)
 export type AdminTabParamList = {
   Users: undefined;
+  Scenarios: undefined;
   Chat: undefined;
   Settings: undefined;
 };

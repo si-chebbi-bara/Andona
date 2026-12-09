@@ -82,6 +82,37 @@ export function CenterMessage({
   );
 }
 
+// A row of chips where exactly one is selected (EN / FR, A1 ... C2, System / Dark / Light).
+// <T extends string>: the value can be any set of strings, e.g. "EN" | "FR".
+export function Choice<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={styles.choiceRow}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            style={[styles.chip, selected && styles.chipSelected]}
+          >
+            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // Styles depend on the colors, so they are built from the current palette.
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
@@ -112,4 +143,16 @@ const makeStyles = (c: Colors) =>
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 },
     centerText: { color: c.muted, fontSize: 16, textAlign: "center" },
     retry: { alignSelf: "stretch" },
+    choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    chipSelected: { backgroundColor: c.accent, borderColor: c.accent },
+    chipText: { color: c.text, fontSize: 14 },
+    chipTextSelected: { color: c.onAccent, fontWeight: "600" },
   });

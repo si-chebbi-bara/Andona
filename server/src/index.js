@@ -2,7 +2,8 @@ import express from "express";
 import cors from "cors";
 import { chat } from "./llm/index.js";
 import authRouter from "./routes/auth.js";
-import { requireAuth } from "./auth/middleware.js";
+import adminRouter from "./routes/admin.js";
+import { requireAuth, requireAdmin } from "./auth/middleware.js";
 import { reserveDailyUnit, refundUnit } from "./usage.js";
 import { assertEnv } from "./env.js";
 import { chatBurstLimiter } from "./middleware/rateLimits.js";
@@ -70,6 +71,10 @@ app.post(
     }
   },
 );
+
+// Admin routes (users, stats, scenarios). Who are you -> are you an admin -> parse.
+// Auth runs before the parser, so non-admins are rejected without reading the body.
+app.use("/admin", requireAuth, requireAdmin, express.json({ limit: "10kb" }), adminRouter);
 
 // Must come AFTER every route and router.
 app.use(notFound);

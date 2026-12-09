@@ -35,6 +35,42 @@ export type ChatResult = {
   provider: string; // "gemini" or "ollama"
 };
 
+export type Language = "EN" | "FR";
+export type Level = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+
+// A role-play situation of the Language Coach
+export type Scenario = {
+  id: number;
+  title: string;
+  language: Language;
+  level: Level;
+  aiRole: string; // who the AI plays
+  goal: string; // what the learner must do
+  openingLine: string; // the AI's first sentence
+  isActive?: boolean; // only sent to admins
+};
+
+export type ScenarioInput = Omit<Scenario, "id">;
+
+// Admin only
+export type AccountStatus = "ACTIVE" | "BANNED";
+
+export type AdminUser = User & {
+  status: AccountStatus;
+  createdAt: string; // ISO date
+  lastLoginAt: string | null;
+  aiRequestsToday?: number; // only in the list
+};
+
+export type AdminStats = {
+  totalUsers: number;
+  activeUsers: number;
+  bannedUsers: number;
+  aiRequestsToday: number;
+  scenarios: number;
+  officialCourses: number;
+};
+
 // ─────────────── Login token ───────────────
 
 // The token of the logged-in user, kept in memory for every request.
@@ -131,4 +167,36 @@ export function sendChat(messages: ChatMessage[]) {
     method: "POST",
     body: { messages: messages.slice(-MAX_CHAT_MESSAGES) },
   });
+}
+// ─────────────── Admin (the server refuses these for non-admins) ───────────────
+
+export function getAdminStats() {
+  return request<AdminStats>("/admin/stats");
+}
+
+export async function getAdminUsers(search = ""): Promise<AdminUser[]> {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  const data = await request<{ users: AdminUser[] }>(`/admin/users${query}`);
+  return data.users;
+}
+
+// Ban / unban ({ status }) or change the role ({ role }) of a user
+export async function updateAdminUser(id: number, change: { status?: AccountStatus; role?: Role }) {
+  const data = await request<{ user: AdminUser }>(`/admin/users/${id}`, { method: "PATCH", body: change });
+  return data.user;
+}
+
+export async function getAdminScenarios(): Promise<Scenario[]> {
+  const data = await request<{ scenarios: Scenario[] }>("/admin/scenarios");
+  return data.scenarios;
+}
+
+export async function createScenario(input: ScenarioInput) {
+  const data = await request<{ scenario: Scenario }>("/admin/scenarios", { method: "POST", body: input });
+  return data.scenario;
+}
+
+export async function updateScenario(id: number, change: Partial<ScenarioInput>) {
+  const data = await request<{ scenario: Scenario }>(`/admin/scenarios/${id}`, { method: "PATCH", body: change });
+  return data.scenario;
 }
