@@ -1,0 +1,262 @@
+import { type ReactElement, useCallback, useMemo, useRef, useState } from "react";
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { getLearnProgress, getLessons, Language, LearnProgress, LessonSummary } from "../api";
+import { CenterMessage, Choice } from "../components/ui";
+import { useI18n } from "../i18n";
+import type { LearnStackParamList } from "../navigation/types";
+import { Colors, useTheme } from "../theme";
+
+type Props = NativeStackScreenProps<LearnStackParamList, "LessonPath">;
+
+// Sideways shift of each node, so the path snakes down the screen
+const OFFSETS = [0, 48, 72, 48, 0, -48, -72, -48];
+
+// Learn, step 1: the header (streak, XP, language) and the path of lessons.
+// A lesson unlocks when the one before it is passed (the server decides).
+export default function LessonPathScreen({ navigation }: Props) {
+  const { t, language: appLanguage } = useI18n();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  // The language to learn: by default the "other" one (a French phone learns English)
+  const [learning, setLearning] = useState<Language>(appLanguage === "fr" ? "EN" : "FR");
+  const [lessons, setLessons] = useState<LessonSummary[]>([]);
+  const [progress, setProgress] = useState<LearnProgress | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const lastRequest = useRef(0); // ignore old answers when the language is switched quickly
+
+  const load = useCallback(async () => {
+    const request = ++lastRequest.current;
+    try {
+      const [path, stats] = await Promise.all([getLessons(learning), getLearnProgress()]);
+      if (request !== lastRequest.current) return;
+      setLessons(path);
+      setProgress(stats);
+      setError(null);
+    } catch (e) {
+      if (request === lastRequest.current) setError(e instanceof Error ? e.message : t("common.genericError"));
+    }
+  }, [learning, t]);
+
+  // Reload each time the screen comes back into view (e.g. after a lesson), and on a language switch
+  useFocusEffect(
+    useCallback(() => {
+      load().finally(() => setLoading(false));
+    }, [load])
+  );
+
+  function switchLanguage(value: Language) {
+    if (value === learning) return;
+    setLoading(true);
+    setLessons([]);
+    setLearning(value); // load() changes, so useFocusEffect runs it again
+  }
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  async function retry() {
+    setLoading(true);
+    await load();
+    setLoading(false);
+  }
+
+  function open(lesson: LessonSummary) {
+    if (lesson.status === "locked") {
+      Alert.alert(t("learn.lockedTitle"), t("learn.lockedHint"));
+      return;
+    }
+    navigation.navigate("Lesson", { lessonId: lesson.id, title: lesson.title });
+  }
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.statsRow}>
+        <Stat icon="🔥" value={progress?.currentStreak ?? 0} label={t("learn.streakLabel")} styles={styles} />
+        <Stat icon="⭐" value={progress?.totalXp ?? 0} label={t("learn.xpLabel")} styles={styles} />
+        <Stat icon="✅" value={progress?.lessonsPassed ?? 0} label={t("learn.passedLabel")} styles={styles} />
+      </View>
+      {progress && (
+        <Text style={[styles.today, progress.todayCounts && styles.todayDone]}>
+          {t(progress.todayCounts ? "learn.todayDone" : "learn.todayTodo")}
+        </Text>
+      )}
+      <Text style={styles.section}>{t("learn.learning")}</Text>
+      <Choice
+        options={[
+          { value: "EN", label: `🇬🇧 ${t("learn.english")}` },
+          { value: "FR", label: `🇫🇷 ${t("learn.french")}` },
+        ]}
+        value={learning}
+        onChange={switchLanguage}
+      />
+    </View>
+  );
+
+  // The role-play coach is still here, as a card under the path
+  const practiceCard = (
+    <Pressable
+      style={({ pressed }) => [styles.practice, pressed && styles.pressed]}
+      onPress={() => navigation.navigate("ScenarioList")}
+    >
+      <Ionicons name="chatbubbles-outline" size={28} color={colors.accent} />
+      <View style={styles.practiceText}>
+        <Text style={styles.practiceTitle}>{t("learn.practiceTitle")}</Text>
+        <Text style={styles.practiceBody}>{t("learn.practiceText")}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+    </Pressable>
+  );
+
+  // While loading, or on an error with nothing to show, this replaces the list
+  let body: ReactElement | null = null;
+  if (loading) body = <CenterMessage loading />;
+  else if (error && lessons.length === 0) body = <CenterMessage text={error} error onRetry={retry} retryLabel={t("common.retry")} />;
+
+  return (
+    <FlatList
+      style={styles.container}
+      contentContainerStyle={styles.list}
+      data={body ? [] : lessons}
+      keyExtractor={(lesson) => String(lesson.id)}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
+      ListHeaderComponent={header}
+      ListEmptyComponent={body ?? <Text style={styles.empty}>{t("learn.empty")}</Text>}
+      ListFooterComponent={practiceCard}
+      renderItem={({ item, index }) => (
+        <PathNode
+          lesson={item}
+          offset={OFFSETS[index % OFFSETS.length]}
+          first={index === 0}
+          previousPassed={index > 0 && lessons[index - 1].status === "passed"}
+          onPress={() => open(item)}
+          styles={styles}
+          colors={colors}
+        />
+      )}
+    />
+  );
+}
+
+// One number of the header: "🔥 3 / day streak"
+function Stat({ icon, value, label, styles }: { icon: string; value: number; label: string; styles: Styles }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>
+        {icon} {value}
+      </Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+// One lesson of the path: a round button (check, play or lock) with its title under it
+function PathNode({
+  lesson,
+  offset,
+  first,
+  previousPassed,
+  onPress,
+  styles,
+  colors,
+}: {
+  lesson: LessonSummary;
+  offset: number;
+  first: boolean;
+  previousPassed: boolean;
+  onPress: () => void;
+  styles: Styles;
+  colors: Colors;
+}) {
+  const { t } = useI18n();
+  const look = {
+    passed: { icon: "checkmark" as const, circle: styles.nodePassed, iconColor: colors.onAccent },
+    available: { icon: "play" as const, circle: styles.nodeAvailable, iconColor: colors.onAccent },
+    locked: { icon: "lock-closed" as const, circle: styles.nodeLocked, iconColor: colors.muted },
+  }[lesson.status];
+
+  return (
+    <View style={[styles.nodeWrap, { transform: [{ translateX: offset }] }]}>
+      {/* The line coming down from the previous lesson, green once it is passed */}
+      {!first && <View style={[styles.connector, previousPassed && styles.connectorDone]} />}
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.node, look.circle, pressed && styles.pressed]}
+        accessibilityLabel={`${lesson.title}, ${lesson.status === "locked" ? t("learn.lockedTitle") : lesson.level}`}
+      >
+        <Ionicons name={look.icon} size={30} color={look.iconColor} />
+      </Pressable>
+      <Text style={[styles.nodeTitle, lesson.status === "locked" && styles.dim]} numberOfLines={2}>
+        {lesson.title}
+      </Text>
+      <Text style={styles.nodeMeta}>{t("learn.lessonMeta", { level: lesson.level, n: lesson.exerciseCount })}</Text>
+      {lesson.status === "passed" && <Text style={styles.nodeXp}>{t("learn.bestXp", { n: lesson.bestXp })}</Text>}
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+const makeStyles = (c: Colors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.background },
+    list: { padding: 16, paddingBottom: 24, flexGrow: 1 },
+    header: { gap: 10, marginBottom: 16 },
+    statsRow: { flexDirection: "row", gap: 8 },
+    stat: {
+      flex: 1,
+      alignItems: "center",
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 14,
+      paddingVertical: 10,
+    },
+    statValue: { color: c.text, fontSize: 20, fontWeight: "700" },
+    statLabel: { color: c.muted, fontSize: 12, marginTop: 2, textAlign: "center" },
+    today: { color: c.muted, fontSize: 13, textAlign: "center" },
+    todayDone: { color: c.success },
+    section: { color: c.muted, fontSize: 13, fontWeight: "600", textTransform: "uppercase", marginTop: 4 },
+    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
+    nodeWrap: { alignItems: "center", alignSelf: "center", width: 200 },
+    connector: { width: 4, height: 22, borderRadius: 2, backgroundColor: c.border, marginBottom: 6 },
+    connectorDone: { backgroundColor: c.success },
+    node: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 4,
+    },
+    nodePassed: { backgroundColor: c.success, borderColor: c.success },
+    nodeAvailable: { backgroundColor: c.accent, borderColor: c.surface },
+    nodeLocked: { backgroundColor: c.surface, borderColor: c.border },
+    pressed: { opacity: 0.7 },
+    nodeTitle: { color: c.text, fontSize: 15, fontWeight: "600", textAlign: "center", marginTop: 6 },
+    dim: { color: c.muted },
+    nodeMeta: { color: c.muted, fontSize: 12 },
+    nodeXp: { color: c.warning, fontSize: 12, fontWeight: "600" },
+    practice: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginTop: 28,
+      padding: 14,
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: 14,
+    },
+    practiceText: { flex: 1, gap: 2 },
+    practiceTitle: { color: c.text, fontSize: 16, fontWeight: "600" },
+    practiceBody: { color: c.muted, fontSize: 13 },
+  });
