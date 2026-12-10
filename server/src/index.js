@@ -5,6 +5,7 @@ import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
 import scenariosRouter from "./routes/scenarios.js";
 import transcribeRouter from "./routes/transcribe.js";
+import lessonsRouter from "./routes/lessons.js";
 import { loadScenario, buildCoachPrompt } from "./coach.js";
 import { requireAuth, requireAdmin } from "./auth/middleware.js";
 import { reserveDailyUnit, refundUnit } from "./usage.js";
@@ -84,6 +85,10 @@ app.post(
 // Speech to text for the mic button. Same order as /chat; 7 MB fits 5 MB of audio in base64.
 // The burst limiter is shared with /chat, so a voice turn counts twice per minute.
 app.use("/transcribe", requireAuth, chatBurstLimiter, express.json({ limit: "7mb" }), transcribeRouter);
+
+// Learn lessons: path, progress, start, answer (+ /lessons/generate for admins, checked inside).
+// Small bodies only: an answer is at most 300 characters.
+app.use("/lessons", requireAuth, express.json({ limit: "10kb" }), lessonsRouter);
 
 // Admin routes (users, stats, scenarios). Who are you -> are you an admin -> parse.
 // Auth runs before the parser, so non-admins are rejected without reading the body.

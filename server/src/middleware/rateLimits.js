@@ -49,6 +49,15 @@ export const loginEmailLimiter = rateLimit({
   },
 });
 
+// Lesson starts and answers, per user. A quick learner does about 20 a minute; this only
+// stops scripts. Higher than the chat limit because most answers need no AI call.
+export const lessonLimiter = rateLimit({
+  ...shared,
+  windowMs: MINUTE,
+  limit: envInt("LESSON_ACTIONS_PER_MIN", 60),
+  keyGenerator: (req) => `user:${req.user.id}`,
+});
+
 // Short bursts on /chat, per user. Runs after requireAuth, so req.user exists.
 export const chatBurstLimiter = rateLimit({
   ...shared,

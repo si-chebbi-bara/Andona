@@ -3,29 +3,20 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { todayDate } from "../usage.js";
+import { LANGUAGES, LEVELS, isPlainObject, parseId, cleanText } from "../validate.js";
 
 const router = Router();
 
 // Sets, not object lookups, so names like "constructor" are never "found"
 const STATUSES = new Set(["ACTIVE", "BANNED"]);
 const ROLES = new Set(["USER", "ADMIN"]);
-const LANGUAGES = new Set(["EN", "FR"]);
-const LEVELS = new Set(["A1", "A2", "B1", "B2", "C1", "C2"]);
 const MAX_SEARCH_LENGTH = 100;
 const MAX_USERS = 100; // the list never sends more rows than this
 
 // Max length of each text field of a scenario
 const SCENARIO_TEXT_FIELDS = { title: 100, aiRole: 300, goal: 300, openingLine: 500 };
 
-function isPlainObject(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-// "12" -> 12. Anything else ("abc", "1.5", "-3") -> null
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // What the admin sees about a user: never the password hash.
 const USER_FIELDS = { id: true, name: true, email: true, role: true, status: true, createdAt: true, lastLoginAt: true };
@@ -35,15 +26,23 @@ const USER_FIELDS = { id: true, name: true, email: true, role: true, status: tru
 // GET /admin/stats: the numbers at the top of the admin's Users screen
 router.get("/stats", async (req, res) => {
   try {
-    // The six counts are independent, so the database runs them in parallel
-    const [totalUsers, activeUsers, bannedUsers, usage, scenarios, officialCourses] = await Promise.all([
-      prisma.user.count(),
-      prisma.user.count({ where: { status: "ACTIVE" } }),
-      prisma.user.count({ where: { status: "BANNED" } }),
-      prisma.usageLog.aggregate({ where: { day: todayDate() }, _sum: { aiRequests: true } }),
-      prisma.scenario.count(),
-      prisma.course.count({ where: { isOfficial: true } }),
-    ]);
+    const today = todayDate();
+    const yesterday = new Date(today.getTime() - DAY_MS);
+    // The counts are independent, so the database runs them in parallel
+    const [totalUsers, activeUsers, bannedUsers, usage, scenarios, officialCourses, lessonsPassedToday, xp, activeStreaks] =
+      await Promise.all([
+        prisma.user.count(),
+        prisma.user.count({ where: { status: "ACTIVE" } }),
+        prisma.user.count({ where: { status: "BANNED" } }),
+        prisma.usageLog.aggregate({ where: { day: today }, _sum: { aiRequests: true } }),
+        prisma.scenario.count(),
+        prisma.course.count({ where: { isOfficial: true } }),
+        // Learn: lessons passed since 00:00 UTC, XP of everyone, streaks still alive
+        prisma.lessonAttempt.count({ where: { status: "PASSED", finishedAt: { gte: today } } }),
+        prisma.learnerProgress.aggregate({ _sum: { totalXp: true } }),
+        // A streak is alive if the learner passed a lesson today or yesterday
+        prisma.learnerProgress.count({ where: { currentStreak: { gt: 0 }, lastActiveDay: { gte: yesterday } } }),
+      ]);
     res.json({
       totalUsers,
       activeUsers,
@@ -51,6 +50,9 @@ router.get("/stats", async (req, res) => {
       aiRequestsToday: usage._sum.aiRequests ?? 0, // null when nobody used the AI today
       scenarios,
       officialCourses,
+      lessonsPassedToday,
+      totalXp: xp._sum.totalXp ?? 0,
+      activeStreaks,
     });
   } catch (error) {
     console.error("Admin stats failed:", error.message);
@@ -251,6 +253,123 @@ router.patch("/scenarios/:id", async (req, res) => {
     if (err.code === "P2025") return res.status(404).json({ error: "Scenario not found." });
     console.error("Admin scenario update failed:", err.message);
     res.status(500).json({ error: "Could not update the scenario." });
+  }
+});
+
+// ─────────────── Learn lessons ───────────────
+// The AI generator itself is POST /lessons/generate (routes/lessons.js).
+
+const LESSON_FIELDS = {
+  id: true,
+  language: true,
+  level: true,
+  title: true,
+  description: true,
+  order: true,
+  isActive: true,
+  createdAt: true,
+  _count: { select: { exercises: true } },
+};
+
+// Prisma puts the count in _count.exercises: flatten it to exerciseCount
+const flatLesson = ({ _count, ...lesson }) => ({ ...lesson, exerciseCount: _count.exercises });
+
+// GET /admin/lessons?language=EN : every lesson (hidden ones too), in path order
+router.get("/lessons", async (req, res) => {
+  const { language } = req.query;
+  if (language !== undefined && !LANGUAGES.has(language)) {
+    return res.status(400).json({ error: 'language must be "EN" or "FR".' });
+  }
+  try {
+    const lessons = await prisma.lesson.findMany({
+      where: language ? { language } : {},
+      orderBy: [{ language: "asc" }, { order: "asc" }, { id: "asc" }],
+      select: LESSON_FIELDS,
+    });
+    res.json({ lessons: lessons.map(flatLesson) });
+  } catch (error) {
+    console.error("Admin lesson list failed:", error.message);
+    res.status(500).json({ error: "Could not load the lessons." });
+  }
+});
+
+// GET /admin/lessons/:id : one lesson with all its exercises, answers included (admins only)
+router.get("/lessons/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: "Invalid lesson id." });
+  try {
+    const lesson = await prisma.lesson.findUnique({
+      where: { id },
+      select: { ...LESSON_FIELDS, exercises: { orderBy: { order: "asc" } } },
+    });
+    if (!lesson) return res.status(404).json({ error: "Lesson not found." });
+    res.json({ lesson: flatLesson(lesson) });
+  } catch (error) {
+    console.error("Admin lesson detail failed:", error.message);
+    res.status(500).json({ error: "Could not load the lesson." });
+  }
+});
+
+// PATCH /admin/lessons/:id  { title?, description?, order?, isActive? }
+router.patch("/lessons/:id", async (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id) return res.status(400).json({ error: "Invalid lesson id." });
+
+  const body = req.body;
+  if (!isPlainObject(body)) return res.status(400).json({ error: "Expected a JSON object body." });
+  const data = {};
+  if (body.title !== undefined) {
+    data.title = cleanText(body.title, 100);
+    if (!data.title) return res.status(400).json({ error: "title must be a non-empty text of at most 100 characters." });
+  }
+  if (body.description !== undefined) {
+    data.description = cleanText(body.description, 300);
+    if (!data.description) {
+      return res.status(400).json({ error: "description must be a non-empty text of at most 300 characters." });
+    }
+  }
+  if (body.order !== undefined) {
+    if (!Number.isInteger(body.order) || body.order < 1 || body.order > 1000) {
+      return res.status(400).json({ error: "order must be a whole number from 1 to 1000." });
+    }
+    data.order = body.order;
+  }
+  if (body.isActive !== undefined) {
+    if (typeof body.isActive !== "boolean") return res.status(400).json({ error: "isActive must be true or false." });
+    data.isActive = body.isActive;
+  }
+  if (Object.keys(data).length === 0) return res.status(400).json({ error: "Nothing to update." });
+
+  try {
+    const lesson = await prisma.lesson.update({ where: { id }, data, select: LESSON_FIELDS });
+    res.json({ lesson: flatLesson(lesson) });
+  } catch (err) {
+    if (err.code === "P2025") return res.status(404).json({ error: "Lesson not found." });
+    console.error("Admin lesson update failed:", err.message);
+    res.status(500).json({ error: "Could not update the lesson." });
+  }
+});
+
+// DELETE /admin/lessons/:id/exercises/:exerciseId : remove a bad exercise (e.g. a weak AI one)
+router.delete("/lessons/:id/exercises/:exerciseId", async (req, res) => {
+  const lessonId = parseId(req.params.id);
+  const exerciseId = parseId(req.params.exerciseId);
+  if (!lessonId || !exerciseId) return res.status(400).json({ error: "Invalid id." });
+
+  try {
+    // The exercise must belong to THIS lesson
+    const exercise = await prisma.exercise.findFirst({ where: { id: exerciseId, lessonId } });
+    if (!exercise) return res.status(404).json({ error: "Exercise not found in this lesson." });
+    // An empty lesson could never be finished
+    const count = await prisma.exercise.count({ where: { lessonId } });
+    if (count <= 1) return res.status(409).json({ error: "A lesson needs at least one exercise." });
+
+    await prisma.exercise.delete({ where: { id: exerciseId } });
+    res.json({ deletedId: exerciseId, exerciseCount: count - 1 });
+  } catch (err) {
+    if (err.code === "P2025") return res.status(404).json({ error: "Exercise not found in this lesson." });
+    console.error("Admin exercise delete failed:", err.message);
+    res.status(500).json({ error: "Could not delete the exercise." });
   }
 });
 
