@@ -3,7 +3,7 @@ import ChatScreen from "../screens/ChatScreen";
 import SettingsScreen from "../screens/SettingsScreen";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
-import CoachStack from "./CoachStack";
+import LearnStack from "./LearnStack";
 import { tabIcon } from "./tabIcon";
 import type { UserTabParamList } from "./types";
 
@@ -29,10 +29,11 @@ export default function UserTabs() {
         options={{ title: t("chat.title"), tabBarLabel: t("tabs.chat"), tabBarIcon: tabIcon("chatbubbles-outline") }}
       />
       <Tab.Screen
-        name="Coach"
-        component={CoachStack}
-        // The stack inside draws its own header (with the back arrow), so the tab hides its one
-        options={{ title: t("tabs.coach"), headerShown: false, tabBarIcon: tabIcon("school-outline") }}
+        name="Learn"
+        component={LearnStack}
+        // The stack inside draws its own header (with the back arrow), so the tab hides its one.
+        // Lessons + the role-play coach live here (the coach is a card on the lesson path).
+        options={{ title: t("tabs.learn"), headerShown: false, tabBarIcon: tabIcon("school-outline") }}
       />
       <Tab.Screen
         name="Settings"

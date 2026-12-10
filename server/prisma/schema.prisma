@@ -104,6 +104,21 @@ enum AdminActionType {
   CHANGE_ROLE
 }
 
+// The four kinds of exercise in a Learn lesson
+enum ExerciseType {
+  MULTIPLE_CHOICE // pick one of the choices
+  TRANSLATE // type the translation of a sentence
+  LISTEN_TYPE // hear a sentence (phone voice) and type it
+  SPEAK // read a sentence aloud (mic -> transcript)
+}
+
+// Where one try at a lesson stands
+enum AttemptStatus {
+  IN_PROGRESS
+  PASSED // every exercise answered with at least one heart left
+  FAILED // all hearts lost, or abandoned by starting the lesson again
+}
+
 // ─────────────────────────── Accounts ───────────────────────────
 
 // A person using the app. The role decides learner (USER) or admin (ADMIN).
@@ -130,6 +145,9 @@ model User {
   actionsDone     AdminAction[]    @relation("ActionAdmin")
   actionsReceived AdminAction[]    @relation("ActionTarget")
   configUpdates   AppConfig[]      @relation("ConfigUpdater")
+  lessons         Lesson[]         @relation("LessonCreator")
+  lessonAttempts  LessonAttempt[]
+  progress        LearnerProgress?
 
   @@map("users")
 }
@@ -322,6 +340,99 @@ model Scenario {
   tasks         ScheduledTask[]
 
   @@map("scenarios")
+}
+
+// ─────────────────────────── Learn (lessons) ───────────────────────────
+
+// A short lesson of the Learn path. `language` is the language being learned:
+// EN lessons are written for French speakers, FR lessons for English speakers.
+// Lessons of one language unlock one after the other, sorted by `order`.
+model Lesson {
+  id          Int       @id @default(autoincrement())
+  language    Language
+  level       CefrLevel
+  title       String
+  description String
+  order       Int
+  isActive    Boolean   @default(true) // AI-generated lessons start hidden
+  createdById Int
+  createdBy   User      @relation("LessonCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+
+  exercises Exercise[]
+  attempts  LessonAttempt[]
+
+  @@index([language, order])
+  @@map("lessons")
+}
+
+// One exercise of a lesson. answer and acceptedAnswers never leave the server
+// before the learner has answered.
+model Exercise {
+  id              Int          @id @default(autoincrement())
+  lessonId        Int
+  lesson          Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  order           Int
+  type            ExerciseType
+  prompt          String // the question, or the sentence to translate / hear / say
+  choices         Json? // MULTIPLE_CHOICE only: ["...", "..."]
+  answer          String
+  acceptedAnswers Json? // other correct answers: ["...", "..."]
+  hint            String?
+
+  answers ExerciseAnswer[]
+
+  @@map("exercises")
+}
+
+// One try at a lesson by a learner. The server keeps the hearts, the score and the XP.
+model LessonAttempt {
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     Int
+  lesson       Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  startedAt    DateTime      @default(now())
+  finishedAt   DateTime?
+  heartsLeft   Int           @default(3)
+  correctCount Int           @default(0)
+  xpEarned     Int           @default(0)
+  status       AttemptStatus @default(IN_PROGRESS)
+
+  answers ExerciseAnswer[]
+
+  @@index([userId, lessonId])
+  @@map("lesson_attempts")
+}
+
+// The learner's answer to one exercise in one attempt.
+// @@unique: the database itself refuses a second answer to the same exercise.
+model ExerciseAnswer {
+  id         Int           @id @default(autoincrement())
+  attemptId  Int
+  attempt    LessonAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  exerciseId Int
+  exercise   Exercise      @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  given      String
+  isCorrect  Boolean
+  judgedByAi Boolean       @default(false) // true when the AI judge decided
+  createdAt  DateTime      @default(now())
+
+  @@unique([attemptId, exerciseId])
+  @@map("exercise_answers")
+}
+
+// A learner's XP and daily streak (one row per learner, created on the first finished lesson).
+model LearnerProgress {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalXp       Int       @default(0)
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastActiveDay DateTime? @db.Date // last day (UTC) with a passed lesson
+
+  @@map("learner_progress")
 }
 
 // A word the user saved with tap-to-translate.

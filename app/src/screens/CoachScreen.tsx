@@ -4,10 +4,10 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { getScenarios, Scenario } from "../api";
 import { CenterMessage } from "../components/ui";
 import { useI18n } from "../i18n";
-import type { CoachStackParamList } from "../navigation/types";
+import type { LearnStackParamList } from "../navigation/types";
 import { Colors, useTheme } from "../theme";
 
-type Props = NativeStackScreenProps<CoachStackParamList, "ScenarioList">;
+type Props = NativeStackScreenProps<LearnStackParamList, "ScenarioList">;
 
 const FLAGS = { EN: "🇬🇧", FR: "🇫🇷" };
 

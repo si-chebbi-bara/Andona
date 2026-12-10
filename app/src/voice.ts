@@ -24,10 +24,12 @@ export function speechLanguage(language: string) {
 // Reads a text aloud. Correction lines ("✏️ said → corrected") are skipped: they mix
 // two languages and are meant to be read with the eyes. onEnd runs when the voice
 // finishes, is stopped, or fails, so the speaker button can go back to normal.
-export function speak(text: string, language: string, onEnd: () => void) {
+// rate: 1 = normal speed, 0.6 = slower (the "Slower" button of listening exercises).
+export function speak(text: string, language: string, onEnd: () => void, rate = 1) {
   Speech.stop(); // only one voice at a time
   Speech.speak(splitCorrections(text).body, {
     language: speechLanguage(language),
+    rate,
     onDone: onEnd,
     onStopped: onEnd,
     onError: onEnd,

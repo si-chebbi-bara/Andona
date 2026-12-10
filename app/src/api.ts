@@ -69,7 +69,100 @@ export type AdminStats = {
   aiRequestsToday: number;
   scenarios: number;
   officialCourses: number;
+  lessonsPassedToday: number;
+  totalXp: number; // XP of all learners together
+  activeStreaks: number; // learners who passed a lesson today or yesterday
 };
+
+// ─── Learn lessons ───
+// The server checks every answer and computes hearts, XP and streak: the app only shows them.
+
+export type LessonStatus = "locked" | "available" | "passed";
+
+// One lesson of the path (GET /lessons)
+export type LessonSummary = {
+  id: number;
+  title: string;
+  description: string;
+  level: Level;
+  order: number;
+  exerciseCount: number;
+  status: LessonStatus;
+  bestXp: number;
+};
+
+export type LearnProgress = {
+  totalXp: number;
+  currentStreak: number; // 0 when the streak is broken
+  longestStreak: number;
+  todayCounts: boolean; // a lesson was already passed today
+  lessonsPassed: number;
+};
+
+export type ExerciseType = "MULTIPLE_CHOICE" | "TRANSLATE" | "LISTEN_TYPE" | "SPEAK";
+
+// An exercise as the learner gets it: never with its answer
+export type Exercise = {
+  id: number;
+  order: number;
+  type: ExerciseType;
+  prompt: string;
+  choices: string[] | null; // MULTIPLE_CHOICE only
+  hint: string | null;
+};
+
+// POST /lessons/:id/start
+export type LessonStart = {
+  attemptId: number;
+  heartsLeft: number;
+  lesson: { id: number; title: string; language: Language; level: Level };
+  exercises: Exercise[];
+};
+
+export type AttemptStatus = "IN_PROGRESS" | "PASSED" | "FAILED";
+
+// Sent with the last answer of a lesson
+export type LessonResult = {
+  xpEarned: number;
+  correctCount: number;
+  answered: number;
+  total: number;
+  firstPass: boolean;
+  totalXp?: number; // only when passed
+  currentStreak?: number; // only when passed
+};
+
+// POST /lessons/attempts/:attemptId/answer
+export type AnswerResult = {
+  correct: boolean;
+  correctAnswer: string; // sent only after the learner has answered
+  feedback: string | null; // a short comment of the AI judge, if it was asked
+  heartsLeft: number;
+  finished: boolean;
+  status: AttemptStatus;
+  result?: LessonResult; // when finished
+};
+
+// Admin view of a lesson: the hidden ones too, and the answers in the detail
+export type AdminLesson = {
+  id: number;
+  language: Language;
+  level: Level;
+  title: string;
+  description: string;
+  order: number;
+  isActive: boolean;
+  exerciseCount: number;
+};
+
+export type AdminExercise = Exercise & {
+  answer: string;
+  acceptedAnswers: string[] | null;
+};
+
+export type LessonInput = { title?: string; description?: string; order?: number; isActive?: boolean };
+
+export type GenerateInput = { language: Language; level: Level; topic: string; count: number };
 
 // ─────────────── Login token ───────────────
 
@@ -105,6 +198,12 @@ const SERVER_ERRORS: [string, TKey][] = [
   ["No speech was heard", "serverErrors.noSpeech"],
   ["The recording is too short", "serverErrors.tooShort"],
   ["Transcription failed", "serverErrors.transcribeFailed"],
+  ["This lesson is locked", "serverErrors.lessonLocked"],
+  ["This exercise was already answered", "serverErrors.alreadyAnswered"],
+  ["This attempt is already finished", "serverErrors.attemptFinished"],
+  ["The AI returned an invalid lesson", "serverErrors.invalidLesson"],
+  ["Lesson generation failed", "serverErrors.generateFailed"],
+  ["A lesson needs at least one exercise", "serverErrors.lastExercise"],
 ];
 
 function translateServerError(message: string) {
@@ -208,6 +307,28 @@ export async function getScenarios(): Promise<Scenario[]> {
   const data = await request<{ scenarios: Scenario[] }>("/scenarios");
   return data.scenarios;
 }
+
+// ─────────────── Learn lessons ───────────────
+
+// The path of one language (EN = learn English, FR = learn French), with locked/available/passed
+export async function getLessons(language: Language): Promise<LessonSummary[]> {
+  const data = await request<{ lessons: LessonSummary[] }>(`/lessons?language=${language}`);
+  return data.lessons;
+}
+
+export function getLearnProgress() {
+  return request<LearnProgress>("/lessons/progress");
+}
+
+// A new try with 3 hearts. The exercises come without their answers.
+export function startLesson(lessonId: number) {
+  return request<LessonStart>(`/lessons/${lessonId}/start`, { method: "POST" });
+}
+
+// Sends one answer; the server says if it is right and updates hearts, XP and streak.
+export function answerExercise(attemptId: number, exerciseId: number, answer: string) {
+  return request<AnswerResult>(`/lessons/attempts/${attemptId}/answer`, { method: "POST", body: { exerciseId, answer } });
+}
 // ─────────────── Admin (the server refuses these for non-admins) ───────────────
 
 export function getAdminStats() {
@@ -239,4 +360,34 @@ export async function createScenario(input: ScenarioInput) {
 export async function updateScenario(id: number, change: Partial<ScenarioInput>) {
   const data = await request<{ scenario: Scenario }>(`/admin/scenarios/${id}`, { method: "PATCH", body: change });
   return data.scenario;
+}
+
+// Every lesson of a language, hidden ones too
+export async function getAdminLessons(language: Language): Promise<AdminLesson[]> {
+  const data = await request<{ lessons: AdminLesson[] }>(`/admin/lessons?language=${language}`);
+  return data.lessons;
+}
+
+// One lesson with its exercises and their answers
+export async function getAdminLesson(id: number) {
+  const data = await request<{ lesson: AdminLesson & { exercises: AdminExercise[] } }>(`/admin/lessons/${id}`);
+  return data.lesson;
+}
+
+// Show / hide ({ isActive }), rename or move a lesson
+export async function updateAdminLesson(id: number, change: LessonInput) {
+  const data = await request<{ lesson: AdminLesson }>(`/admin/lessons/${id}`, { method: "PATCH", body: change });
+  return data.lesson;
+}
+
+export function deleteExercise(lessonId: number, exerciseId: number) {
+  return request<{ deletedId: number; exerciseCount: number }>(`/admin/lessons/${lessonId}/exercises/${exerciseId}`, {
+    method: "DELETE",
+  });
+}
+
+// The AI writes a lesson; it is saved hidden until the admin activates it
+export async function generateLesson(input: GenerateInput) {
+  const data = await request<{ lesson: AdminLesson }>("/lessons/generate", { method: "POST", body: input });
+  return data.lesson;
 }

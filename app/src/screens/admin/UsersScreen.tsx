@@ -162,6 +162,10 @@ export default function UsersScreen() {
           <StatCard label={t("users.statAiToday")} value={stats.aiRequestsToday} styles={styles} />
           <StatCard label={t("users.statScenarios")} value={stats.scenarios} styles={styles} />
           <StatCard label={t("users.statCourses")} value={stats.officialCourses} styles={styles} />
+          {/* Learn: lessons passed since 00:00 UTC, XP of all learners, streaks still alive */}
+          <StatCard label={t("users.statLessonsToday")} value={stats.lessonsPassedToday} styles={styles} />
+          <StatCard label={t("users.statXp")} value={stats.totalXp} styles={styles} />
+          <StatCard label={t("users.statStreaks")} value={stats.activeStreaks} styles={styles} />
         </View>
       )}
 

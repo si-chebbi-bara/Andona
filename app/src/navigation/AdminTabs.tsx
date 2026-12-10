@@ -5,6 +5,7 @@ import ScenariosScreen from "../screens/admin/ScenariosScreen";
 import UsersScreen from "../screens/admin/UsersScreen";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme";
+import AdminLessonStack from "./AdminLessonStack";
 import { tabIcon } from "./tabIcon";
 import type { AdminTabParamList } from "./types";
 
@@ -28,6 +29,12 @@ export default function AdminTabs() {
         name="Users"
         component={UsersScreen}
         options={{ title: t("tabs.users"), tabBarIcon: tabIcon("people-outline") }}
+      />
+      <Tab.Screen
+        name="Lessons"
+        component={AdminLessonStack}
+        // The stack inside draws its own header (with the back arrow from a lesson)
+        options={{ title: t("tabs.lessons"), headerShown: false, tabBarIcon: tabIcon("book-outline") }}
       />
       <Tab.Screen
         name="Scenarios"

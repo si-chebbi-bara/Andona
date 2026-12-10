@@ -22,7 +22,7 @@ import { speak, stopSpeaking, useVoiceInput } from "../voice";
 
 // One chat screen for two uses:
 //  - the Chat tab: a free conversation with Andona (no scenario)
-//  - the Coach tab: a role-play, when `scenario` is given (see CoachStack)
+//  - the Learn tab's "Practise with Andona" card: a role-play, when `scenario` is given (see LearnStack)
 export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
   // In a role-play the AI speaks first: its opening line is shown at once,
   // marked `local` because the server already has it in the coach prompt.
