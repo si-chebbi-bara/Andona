@@ -1,5 +1,6 @@
 // Fills the database with the demo data: 1 admin, 2 learners, the app config,
-// 2 official courses (with a few pages of text) and 4 role-play scenarios.
+// 2 official courses (with a few pages of text), 4 role-play scenarios and
+// 6 Learn lessons (3 English lessons for French speakers, 3 French lessons for English speakers).
 // Run from server/:  npm run seed
 //
 // Idempotent: "create what is missing, never change what exists". Running it again
@@ -214,6 +215,149 @@ async function ensureScenario(scenario, adminId) {
   console.log(`  scenario "${scenario.title}" (${scenario.language} ${scenario.level}): created`);
 }
 
+// ─────────────── 6. Learn lessons ───────────────
+
+// Hand-written (no AI). `language` = the language being learned:
+// EN lessons are for French speakers (instructions in French), FR lessons for English speakers.
+// Exercise types: MC = pick a choice, TRANSLATE = type the translation,
+// LISTEN = the phone reads `prompt` aloud and the learner types it, SPEAK = read `prompt` aloud.
+// Small differences (case, extra spaces, final punctuation, commas) are ignored by the server,
+// so `accepted` only lists real alternatives.
+const MC = "MULTIPLE_CHOICE";
+const TRANSLATE = "TRANSLATE";
+const LISTEN = "LISTEN_TYPE";
+const SPEAK = "SPEAK";
+
+const LESSONS = [
+  // ── English, for French speakers ──
+  {
+    language: "EN",
+    level: "A1",
+    order: 1,
+    title: "Greetings",
+    description: "Dire bonjour et au revoir, et demander comment ça va.",
+    exercises: [
+      { type: MC, prompt: "Comment dit-on « Bonjour » le matin ?", choices: ["Good night", "Good morning", "Goodbye", "Thank you"], answer: "Good morning" },
+      { type: TRANSLATE, prompt: "Salut, comment ça va ?", answer: "Hi, how are you?", accepted: ["Hello, how are you?", "Hi, how are you doing?", "Hello, how are you doing?"], hint: "« comment ça va » = how are you" },
+      { type: LISTEN, prompt: "Nice to meet you.", answer: "Nice to meet you." },
+      { type: MC, prompt: "Quelle est la bonne réponse à « How are you? » ?", choices: ["I'm fine, thank you.", "My name is Sara.", "I'm twenty.", "Goodbye!"], answer: "I'm fine, thank you." },
+      { type: SPEAK, prompt: "Good evening, see you tomorrow.", answer: "Good evening, see you tomorrow." },
+      { type: TRANSLATE, prompt: "Au revoir, à bientôt !", answer: "Goodbye, see you soon!", accepted: ["Bye, see you soon!", "Goodbye, see you later!", "Bye, see you later!"], hint: "« à bientôt » = see you soon" },
+      { type: LISTEN, prompt: "Have a nice day.", answer: "Have a nice day." },
+    ],
+  },
+  {
+    language: "EN",
+    level: "A1",
+    order: 2,
+    title: "At the café",
+    description: "Commander une boisson, demander le prix et payer.",
+    exercises: [
+      { type: MC, prompt: "Comment dit-on « l'addition » au café ?", choices: ["The bill", "The menu", "The table", "The waiter"], answer: "The bill" },
+      { type: TRANSLATE, prompt: "Je voudrais un café, s'il vous plaît.", answer: "I would like a coffee, please.", accepted: ["I'd like a coffee, please.", "Can I have a coffee, please?", "Could I have a coffee, please?"], hint: "« je voudrais » = I would like" },
+      { type: LISTEN, prompt: "Can I have the menu, please?", answer: "Can I have the menu, please?" },
+      { type: MC, prompt: "Le serveur dit « Anything else? ». Que veut-il dire ?", choices: ["Autre chose ?", "Vous êtes prêt ?", "Sur place ou à emporter ?", "Bonne journée !"], answer: "Autre chose ?" },
+      { type: SPEAK, prompt: "A glass of water, please.", answer: "A glass of water, please." },
+      { type: TRANSLATE, prompt: "Combien ça coûte ?", answer: "How much is it?", accepted: ["How much does it cost?", "How much is this?", "How much is that?", "How much does this cost?"] },
+      { type: MC, prompt: "Comment dit-on « à emporter » ?", choices: ["To go", "To stay", "To eat", "To pay"], answer: "To go" },
+      { type: LISTEN, prompt: "Can I pay by card?", answer: "Can I pay by card?" },
+    ],
+  },
+  {
+    language: "EN",
+    level: "A1",
+    order: 3,
+    title: "Introducing yourself",
+    description: "Dire son nom, son âge, d'où l'on vient et ce que l'on fait.",
+    exercises: [
+      { type: MC, prompt: "Comment dit-on « Je m'appelle Sara » ?", choices: ["My name is Sara.", "I am called by Sara.", "Me name Sara.", "I have Sara."], answer: "My name is Sara." },
+      { type: TRANSLATE, prompt: "J'ai vingt ans.", answer: "I am twenty years old.", accepted: ["I'm twenty years old.", "I am twenty.", "I'm twenty.", "I am 20 years old.", "I'm 20 years old.", "I am 20.", "I'm 20."], hint: "En anglais on dit « je suis » vingt ans" },
+      { type: LISTEN, prompt: "I live in Tunis.", answer: "I live in Tunis." },
+      { type: MC, prompt: "Complétez : « I ___ a student. »", choices: ["am", "is", "are", "be"], answer: "am" },
+      { type: SPEAK, prompt: "I speak French and a little English.", answer: "I speak French and a little English." },
+      { type: TRANSLATE, prompt: "Je suis étudiant en informatique.", answer: "I am a computer science student.", accepted: ["I'm a computer science student.", "I am a student in computer science.", "I'm a student in computer science.", "I study computer science."], hint: "informatique = computer science" },
+      { type: LISTEN, prompt: "What do you do?", answer: "What do you do?" },
+      { type: MC, prompt: "Que veut dire « Where are you from? » ?", choices: ["D'où viens-tu ?", "Où vas-tu ?", "Où habites-tu ?", "Qui es-tu ?"], answer: "D'où viens-tu ?" },
+    ],
+  },
+
+  // ── French, for English speakers ──
+  {
+    language: "FR",
+    level: "A1",
+    order: 1,
+    title: "Les salutations",
+    description: "Say hello and goodbye, and ask how someone is.",
+    exercises: [
+      { type: MC, prompt: "How do you say “Good evening” in French?", choices: ["Bonjour", "Bonsoir", "Bonne nuit", "Salut"], answer: "Bonsoir" },
+      { type: TRANSLATE, prompt: "Hello, how are you?", answer: "Bonjour, comment allez-vous ?", accepted: ["Bonjour, comment ça va ?", "Salut, comment ça va ?", "Salut, ça va ?", "Bonjour, ça va ?", "Bonjour, comment vas-tu ?", "Salut, comment vas-tu ?"], hint: "how are you = comment ça va / comment allez-vous" },
+      { type: LISTEN, prompt: "Je vais bien, merci.", answer: "Je vais bien, merci." },
+      { type: MC, prompt: "What does “À bientôt” mean?", choices: ["See you soon", "Good morning", "Thank you", "Excuse me"], answer: "See you soon" },
+      { type: SPEAK, prompt: "Bonjour, je m'appelle Sara.", answer: "Bonjour, je m'appelle Sara." },
+      { type: TRANSLATE, prompt: "Goodbye, have a nice day!", answer: "Au revoir, bonne journée !", accepted: ["Au revoir et bonne journée !"], hint: "a nice day = une bonne journée" },
+      { type: LISTEN, prompt: "Merci beaucoup.", answer: "Merci beaucoup." },
+    ],
+  },
+  {
+    language: "FR",
+    level: "A1",
+    order: 2,
+    title: "Au café",
+    description: "Order a drink, ask the price and pay.",
+    exercises: [
+      { type: MC, prompt: "How do you ask for the bill in French?", choices: ["L'addition, s'il vous plaît.", "La carte, s'il vous plaît.", "Une table, s'il vous plaît.", "Un café, s'il vous plaît."], answer: "L'addition, s'il vous plaît." },
+      { type: TRANSLATE, prompt: "A coffee, please.", answer: "Un café, s'il vous plaît.", accepted: ["Un café, s'il te plaît."], hint: "please = s'il vous plaît" },
+      { type: LISTEN, prompt: "Je voudrais un croissant.", answer: "Je voudrais un croissant." },
+      { type: MC, prompt: "What does “sur place ou à emporter ?” mean?", choices: ["To eat in or take away?", "Cash or card?", "Small or large?", "Hot or cold?"], answer: "To eat in or take away?" },
+      { type: SPEAK, prompt: "Je voudrais un thé, s'il vous plaît.", answer: "Je voudrais un thé, s'il vous plaît." },
+      { type: TRANSLATE, prompt: "How much is it?", answer: "C'est combien ?", accepted: ["Combien ça coûte ?", "Ça coûte combien ?", "Ça fait combien ?", "Combien est-ce que ça coûte ?"] },
+      { type: LISTEN, prompt: "Je peux payer par carte ?", answer: "Je peux payer par carte ?" },
+    ],
+  },
+  {
+    language: "FR",
+    level: "A1",
+    order: 3,
+    title: "Se présenter",
+    description: "Give your name and age, say where you live and what you do.",
+    exercises: [
+      { type: MC, prompt: "How do you say “I am 20 years old” in French?", choices: ["J'ai vingt ans.", "Je suis vingt ans.", "J'ai vingt années.", "Je vingt ans."], answer: "J'ai vingt ans." },
+      { type: TRANSLATE, prompt: "My name is Sara.", answer: "Je m'appelle Sara.", accepted: ["Mon nom est Sara.", "Moi, c'est Sara."], hint: "my name is = je m'appelle" },
+      { type: LISTEN, prompt: "J'habite à Tunis.", answer: "J'habite à Tunis." },
+      { type: MC, prompt: "Complete: « Je ___ étudiant. »", choices: ["suis", "es", "est", "sommes"], answer: "suis" },
+      { type: SPEAK, prompt: "Je parle anglais et un peu français.", answer: "Je parle anglais et un peu français." },
+      { type: TRANSLATE, prompt: "I am a student.", answer: "Je suis étudiant.", accepted: ["Je suis étudiante.", "Je suis un étudiant.", "Je suis une étudiante."] },
+      { type: LISTEN, prompt: "D'où venez-vous ?", answer: "D'où venez-vous ?" },
+    ],
+  },
+];
+
+// Same rule as the rest of the seed: a lesson with the same title and language is left alone
+// (an admin may have changed its order, hidden it or deleted an exercise).
+async function ensureLesson(lesson, adminId) {
+  const existing = await prisma.lesson.findFirst({ where: { title: lesson.title, language: lesson.language } });
+  if (existing) {
+    console.log(`  lesson "${lesson.title}": already there`);
+    return;
+  }
+  const { exercises, ...fields } = lesson;
+  // Nested create: the lesson and its exercises are written together
+  await prisma.lesson.create({
+    data: {
+      ...fields,
+      createdById: adminId,
+      exercises: {
+        create: exercises.map(({ accepted, ...exercise }, i) => ({
+          ...exercise,
+          order: i + 1,
+          acceptedAnswers: accepted, // undefined -> NULL
+        })),
+      },
+    },
+  });
+  console.log(`  lesson "${lesson.title}" (${lesson.language} ${lesson.level}): created (${exercises.length} exercises)`);
+}
+
 // ─────────────── Run ───────────────
 
 async function main() {
@@ -228,6 +372,7 @@ async function main() {
   await ensureAppConfig();
   for (const course of COURSES) await ensureOfficialCourse(course);
   for (const scenario of SCENARIOS) await ensureScenario(scenario, admin.id);
+  for (const lesson of LESSONS) await ensureLesson(lesson, admin.id);
 
   console.log("Seed done.");
 }
