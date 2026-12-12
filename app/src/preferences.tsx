@@ -7,11 +7,13 @@ const STORAGE_KEY = "andona_preferences";
 
 export type LanguageChoice = "system" | "en" | "fr"; // "system" = follow the phone
 export type ThemeChoice = "system" | "dark" | "light";
+export type MotionChoice = "system" | "on" | "off"; // "on" = reduce motion (no animations)
 
 const DEFAULTS = {
   autoRead: false, // read every new AI answer aloud
   language: "system" as LanguageChoice,
   theme: "system" as ThemeChoice,
+  reduceMotion: "system" as MotionChoice, // "system" = follow the phone's accessibility setting
 };
 
 export type Preferences = typeof DEFAULTS;

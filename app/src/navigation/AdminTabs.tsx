@@ -4,6 +4,7 @@ import SettingsScreen from "../screens/SettingsScreen";
 import ScenariosScreen from "../screens/admin/ScenariosScreen";
 import UsersScreen from "../screens/admin/UsersScreen";
 import { useI18n } from "../i18n";
+import { useTabAnimation } from "../motion";
 import { useTheme } from "../theme";
 import AdminLessonStack from "./AdminLessonStack";
 import { tabIcon } from "./tabIcon";
@@ -16,6 +17,7 @@ const Tab = createBottomTabNavigator<AdminTabParamList>();
 export default function AdminTabs() {
   const { t } = useI18n();
   const { colors } = useTheme();
+  const animation = useTabAnimation(); // slight shift between tabs, or none with reduced motion
 
   return (
     <Tab.Navigator
@@ -23,6 +25,7 @@ export default function AdminTabs() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         tabBarHideOnKeyboard: true,
+        animation,
       }}
     >
       <Tab.Screen

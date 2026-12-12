@@ -5,6 +5,7 @@ import LessonPathScreen from "../screens/LessonPathScreen";
 import LessonScreen from "../screens/LessonScreen";
 import LessonResultScreen from "../screens/LessonResultScreen";
 import { useI18n } from "../i18n";
+import { DURATION, useStackAnimation } from "../motion";
 import type { LearnStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<LearnStackParamList>();
@@ -18,8 +19,9 @@ function CoachChat({ route }: NativeStackScreenProps<LearnStackParamList, "Coach
 // and the role-play screens are pushed on top (with a back arrow). The tab bar stays below.
 export default function LearnStack() {
   const { t } = useI18n();
+  const animation = useStackAnimation(); // short fade, or none with reduced motion
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{ animation, animationDuration: DURATION }}>
       <Stack.Screen name="LessonPath" component={LessonPathScreen} options={{ title: t("learn.title") }} />
       <Stack.Screen name="Lesson" component={LessonScreen} options={({ route }) => ({ title: route.params.title })} />
       {/* No back arrow on the result: "Continue" or "Try again" decide where to go */}

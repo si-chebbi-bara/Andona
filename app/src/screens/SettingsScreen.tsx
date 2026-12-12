@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Choice } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -61,6 +62,19 @@ export default function SettingsScreen() {
         onChange={(value) => setPreference("theme", value)}
       />
 
+      {/* Reduce motion: "On" turns off every animation and vibration (see motion.ts) */}
+      <SectionTitle icon="accessibility-outline" text={t("settings.motion")} styles={styles} color={colors.muted} />
+      <Choice
+        options={[
+          { value: "system", label: t("settings.system") },
+          { value: "on", label: t("settings.on") },
+          { value: "off", label: t("settings.off") },
+        ]}
+        value={prefs.reduceMotion}
+        onChange={(value) => setPreference("reduceMotion", value)}
+      />
+      <Text style={styles.hint}>{t("settings.motionHint")}</Text>
+
       <Text style={styles.section}>{t("settings.voice")}</Text>
       <View style={[styles.card, styles.switchRow]}>
         <Text style={styles.switchLabel}>{t("settings.autoRead")}</Text>
@@ -80,6 +94,16 @@ export default function SettingsScreen() {
   );
 }
 
+// A section title with a small icon in front (the icon is decoration: screen readers skip it)
+function SectionTitle({ icon, text, styles, color }: { icon: IconName; text: string; styles: Styles; color: string }) {
+  return (
+    <View style={styles.sectionRow}>
+      <Ionicons name={icon} size={15} color={color} accessible={false} />
+      <Text style={[styles.section, styles.sectionText]}>{text}</Text>
+    </View>
+  );
+}
+
 // One "label ... value" line of the account card
 function Row({ label, value, styles, last }: { label: string; value: string; styles: Styles; last?: boolean }) {
   return (
@@ -93,12 +117,16 @@ function Row({ label, value, styles, last }: { label: string; value: string; sty
 }
 
 type Styles = ReturnType<typeof makeStyles>;
+type IconName = keyof typeof Ionicons.glyphMap;
 
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
     content: { padding: 16, gap: 8 },
     section: { color: c.muted, fontSize: 13, fontWeight: "600", textTransform: "uppercase", marginTop: 8 },
+    sectionRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+    sectionText: { marginTop: 0 }, // the row already has the top margin
+    hint: { color: c.muted, fontSize: 13 },
     card: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border },
     row: { flexDirection: "row", justifyContent: "space-between", padding: 14, gap: 12 },
     rowBorder: { borderBottomWidth: 1, borderColor: c.border },
