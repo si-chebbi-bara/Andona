@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Animated, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { createScenario, getAdminScenarios, Language, Level, Scenario, updateScenario } from "../../api";
 import { Button, CenterMessage, Choice, Field, SlideIn } from "../../components/ui";
 import { useI18n } from "../../i18n";
@@ -69,6 +70,7 @@ export default function ScenariosScreen() {
         title={t(showForm ? "scenarios.hideForm" : "scenarios.add")}
         variant={showForm ? "outline" : "primary"}
         onPress={() => setShowForm(!showForm)}
+        icon={showForm ? "close-outline" : "add-circle-outline"}
       />
 
       {showForm && (
@@ -82,7 +84,7 @@ export default function ScenariosScreen() {
       )}
 
       {error && <Text style={styles.error}>{error}</Text>}
-      {!error && scenarios.length === 0 && <Text style={styles.empty}>{t("scenarios.empty")}</Text>}
+      {!error && scenarios.length === 0 && <CenterMessage icon="albums-outline" text={t("scenarios.empty")} />}
 
       {scenarios.map((s, index) => (
         <Animated.View key={s.id} style={stagger(index)}>
@@ -104,13 +106,19 @@ function ScenarioCard(props: { scenario: Scenario; onToggle: (value: boolean) =>
     <Animated.View style={[styles.card, { opacity }]}>
       <View style={styles.cardTop}>
         <Text style={styles.title}>{s.title}</Text>
-        <Text style={styles.tag}>
-          {s.language} · {s.level}
-        </Text>
+        <View style={styles.tagRow}>
+          <Ionicons name="language-outline" size={14} color={colors.accent} accessible={false} />
+          <Text style={styles.tag}>
+            {s.language} · {s.level}
+          </Text>
+        </View>
       </View>
       <Text style={styles.text}>{t("scenarios.goalLabel", { goal: s.goal })}</Text>
       <View style={styles.switchRow}>
-        <Text style={styles.muted}>{t("scenarios.active")}</Text>
+        <View style={styles.tagRow}>
+          <Ionicons name={s.isActive ? "eye-outline" : "eye-off-outline"} size={16} color={colors.muted} accessible={false} />
+          <Text style={styles.muted}>{t("scenarios.active")}</Text>
+        </View>
         <Switch value={!!s.isActive} onValueChange={onToggle} trackColor={{ true: colors.accent, false: colors.border }} />
       </View>
     </Animated.View>
@@ -149,7 +157,7 @@ function ScenarioForm({ onCreated }: { onCreated: (scenario: Scenario) => void }
   // The form slides in when "Add a scenario" opens it
   return (
     <SlideIn style={styles.form}>
-      <Field label={t("scenarios.title")} value={title} onChangeText={setTitle} maxLength={100} />
+      <Field icon="text-outline" label={t("scenarios.title")} value={title} onChangeText={setTitle} maxLength={100} />
       <Text style={styles.muted}>{t("scenarios.language")}</Text>
       <Choice
         options={[
@@ -161,11 +169,18 @@ function ScenarioForm({ onCreated }: { onCreated: (scenario: Scenario) => void }
       />
       <Text style={styles.muted}>{t("scenarios.level")}</Text>
       <Choice options={LEVELS.map((l) => ({ value: l, label: l }))} value={level} onChange={setLevel} />
-      <Field label={t("scenarios.aiRole")} value={aiRole} onChangeText={setAiRole} maxLength={300} multiline />
-      <Field label={t("scenarios.goal")} value={goal} onChangeText={setGoal} maxLength={300} multiline />
-      <Field label={t("scenarios.openingLine")} value={openingLine} onChangeText={setOpeningLine} maxLength={500} multiline />
+      <Field icon="person-circle-outline" label={t("scenarios.aiRole")} value={aiRole} onChangeText={setAiRole} maxLength={300} multiline />
+      <Field icon="flag-outline" label={t("scenarios.goal")} value={goal} onChangeText={setGoal} maxLength={300} multiline />
+      <Field
+        icon="chatbox-ellipses-outline"
+        label={t("scenarios.openingLine")}
+        value={openingLine}
+        onChangeText={setOpeningLine}
+        maxLength={500}
+        multiline
+      />
       {error && <Text style={styles.error}>{error}</Text>}
-      <Button title={t("scenarios.save")} onPress={save} loading={saving} haptic />
+      <Button title={t("scenarios.save")} onPress={save} loading={saving} haptic icon="save-outline" />
     </SlideIn>
   );
 }
@@ -178,10 +193,10 @@ const makeStyles = (c: Colors) =>
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 6 },
     cardTop: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
     title: { color: c.text, fontSize: 16, fontWeight: "600", flexShrink: 1 },
+    tagRow: { flexDirection: "row", alignItems: "center", gap: 4 },
     tag: { color: c.accent, fontWeight: "600" },
     text: { color: c.text, fontSize: 14 },
     switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     muted: { color: c.muted },
     error: { color: c.error },
-    empty: { color: c.muted, textAlign: "center", marginTop: 24 },
   });

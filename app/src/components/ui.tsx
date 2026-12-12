@@ -14,10 +14,9 @@ import {
   ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import type { IconName } from "../icons";
 import { useFloat, useHaptics, usePressScale, useSlideUp } from "../motion";
 import { Colors, useTheme } from "../theme";
-
-export type IconName = keyof typeof Ionicons.glyphMap;
 
 // A Pressable whose style can hold animated values (Animated.Value), like an Animated.View
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -55,13 +54,22 @@ export function PressableScale({
 }
 
 // A label above a text input. Every TextInput prop (value, onChangeText...) is passed through.
-export function Field({ label, ...inputProps }: { label: string } & TextInputProps) {
+// With `icon` a small picture sits at the left, inside the box (mail, lock, person...).
+export function Field({ label, icon, ...inputProps }: { label: string; icon?: IconName } & TextInputProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} placeholderTextColor={colors.muted} {...inputProps} />
+      {icon ? (
+        // The box is drawn by the row; the input inside has no border of its own
+        <View style={[styles.input, styles.inputRow]}>
+          <Ionicons name={icon} size={20} color={colors.muted} style={styles.inputIcon} accessible={false} />
+          <TextInput style={styles.inputInRow} placeholderTextColor={colors.muted} {...inputProps} />
+        </View>
+      ) : (
+        <TextInput style={styles.input} placeholderTextColor={colors.muted} {...inputProps} />
+      )}
     </View>
   );
 }
@@ -74,11 +82,12 @@ type ButtonProps = {
   variant?: "primary" | "danger" | "outline";
   style?: ViewStyle;
   haptic?: boolean; // a short vibration on press, for important actions (log in, check)
+  icon?: IconName; // a small icon before the title
 };
 
 // A full-width button. While `loading` it shows a spinner instead of its title.
 // Pressing it shrinks it a little (PressableScale).
-export function Button({ title, onPress, loading, disabled, variant = "primary", style, haptic }: ButtonProps) {
+export function Button({ title, onPress, loading, disabled, variant = "primary", style, haptic, icon }: ButtonProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const haptics = useHaptics();
@@ -101,7 +110,15 @@ export function Button({ title, onPress, loading, disabled, variant = "primary",
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={textColor} /> : <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={textColor} />
+      ) : (
+        <View style={styles.buttonRow}>
+          {/* Decoration: the title says the same, so screen readers skip the icon */}
+          {icon && <Ionicons name={icon} size={20} color={textColor} accessible={false} />}
+          <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>
+        </View>
+      )}
     </PressableScale>
   );
 }
@@ -138,7 +155,7 @@ export function CenterMessage({
         </Animated.View>
       )}
       {!!text && <Text style={[styles.centerText, error && { color: colors.error }]}>{text}</Text>}
-      {onRetry && retryLabel && <Button title={retryLabel} onPress={onRetry} variant="outline" style={styles.retry} />}
+      {onRetry && retryLabel && <Button title={retryLabel} onPress={onRetry} variant="outline" style={styles.retry} icon="refresh-outline" />}
     </View>
   );
 }
@@ -191,6 +208,9 @@ const makeStyles = (c: Colors) =>
       paddingVertical: 12,
       fontSize: 16,
     },
+    inputRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 0 },
+    inputIcon: { marginTop: 13 }, // in line with the first line of text, also in a multiline box
+    inputInRow: { flex: 1, color: c.text, fontSize: 16, paddingVertical: 12, paddingHorizontal: 0 },
     button: {
       borderRadius: 12,
       paddingVertical: 14,
@@ -202,6 +222,7 @@ const makeStyles = (c: Colors) =>
     danger: { borderWidth: 1, borderColor: c.error },
     outline: { borderWidth: 1, borderColor: c.accent },
     dimmed: { opacity: 0.6 },
+    buttonRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     buttonText: { fontSize: 16, fontWeight: "600" },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 },
     centerText: { color: c.muted, fontSize: 16, textAlign: "center" },

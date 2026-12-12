@@ -6,6 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { getLearnProgress, getLessons, Language, LearnProgress, LessonSummary } from "../api";
 import { CenterMessage, Choice, PressableScale, SlideIn } from "../components/ui";
 import { useI18n } from "../i18n";
+import { FillableIcon, iconFor } from "../icons";
 import { useCountUp, usePulse, useStagger } from "../motion";
 import type { LearnStackParamList } from "../navigation/types";
 import { Colors, useTheme } from "../theme";
@@ -83,9 +84,9 @@ export default function LessonPathScreen({ navigation }: Props) {
   const header = (
     <SlideIn style={styles.header}>
       <View style={styles.statsRow}>
-        <Stat icon="🔥" value={progress?.currentStreak ?? 0} label={t("learn.streakLabel")} styles={styles} />
-        <Stat icon="⭐" value={progress?.totalXp ?? 0} label={t("learn.xpLabel")} styles={styles} />
-        <Stat icon="✅" value={progress?.lessonsPassed ?? 0} label={t("learn.passedLabel")} styles={styles} />
+        <Stat icon="flame" color={colors.warning} value={progress?.currentStreak ?? 0} label={t("learn.streakLabel")} styles={styles} />
+        <Stat icon="star" color={colors.warning} value={progress?.totalXp ?? 0} label={t("learn.xpLabel")} styles={styles} />
+        <Stat icon="checkmark-circle" color={colors.success} value={progress?.lessonsPassed ?? 0} label={t("learn.passedLabel")} styles={styles} />
       </View>
       {progress && (
         <Text style={[styles.today, progress.todayCounts && styles.todayDone]}>
@@ -107,12 +108,12 @@ export default function LessonPathScreen({ navigation }: Props) {
   // The role-play coach is still here, as a card under the path
   const practiceCard = (
     <PressableScale style={styles.practice} onPress={() => navigation.navigate("ScenarioList")}>
-      <Ionicons name="chatbubbles-outline" size={28} color={colors.accent} />
+      <Ionicons name="chatbubbles-outline" size={28} color={colors.accent} accessible={false} />
       <View style={styles.practiceText}>
         <Text style={styles.practiceTitle}>{t("learn.practiceTitle")}</Text>
         <Text style={styles.practiceBody}>{t("learn.practiceText")}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} accessible={false} />
     </PressableScale>
   );
 
@@ -129,7 +130,7 @@ export default function LessonPathScreen({ navigation }: Props) {
       keyExtractor={(lesson) => String(lesson.id)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
       ListHeaderComponent={header}
-      ListEmptyComponent={body ?? <Text style={styles.empty}>{t("learn.empty")}</Text>}
+      ListEmptyComponent={body ?? <CenterMessage icon="school-outline" text={t("learn.empty")} />}
       ListFooterComponent={practiceCard}
       renderItem={({ item, index }) => (
         <Animated.View style={stagger(index)}>
@@ -148,14 +149,18 @@ export default function LessonPathScreen({ navigation }: Props) {
   );
 }
 
-// One number of the header: "🔥 3 / day streak". The number counts up when it grows.
-function Stat({ icon, value, label, styles }: { icon: string; value: number; label: string; styles: Styles }) {
+// One number of the header: flame 3 / "day streak". The number counts up when it grows.
+// The icon is filled and colored once there is something (a streak, XP), outlined and grey at 0.
+function Stat(props: { icon: FillableIcon; color: string; value: number; label: string; styles: Styles }) {
+  const { icon, color, value, label, styles } = props;
+  const { colors } = useTheme();
   const shown = useCountUp(value);
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>
-        {icon} {shown}
-      </Text>
+      <View style={styles.statRow}>
+        <Ionicons name={iconFor(icon, value > 0)} size={20} color={value > 0 ? color : colors.muted} accessible={false} />
+        <Text style={styles.statValue}>{shown}</Text>
+      </View>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
@@ -228,12 +233,12 @@ const makeStyles = (c: Colors) =>
       borderRadius: 14,
       paddingVertical: 10,
     },
+    statRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     statValue: { color: c.text, fontSize: 20, fontWeight: "700" },
     statLabel: { color: c.muted, fontSize: 12, marginTop: 2, textAlign: "center" },
     today: { color: c.muted, fontSize: 13, textAlign: "center" },
     todayDone: { color: c.success },
     section: { color: c.muted, fontSize: 13, fontWeight: "600", textTransform: "uppercase", marginTop: 4 },
-    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
     nodeWrap: { alignItems: "center", alignSelf: "center", width: 200 },
     connector: { width: 4, height: 22, borderRadius: 2, backgroundColor: c.border, marginBottom: 6 },
     connectorDone: { backgroundColor: c.success },

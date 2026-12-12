@@ -68,6 +68,7 @@ export default function LoginScreen({ navigation }: Props) {
         <Animated.View style={[styles.form, shake.style]}>
           <Animated.View style={stagger(0)}>
             <Field
+              icon="mail-outline"
               label={t("login.email")}
               value={email}
               onChangeText={setEmail}
@@ -78,6 +79,7 @@ export default function LoginScreen({ navigation }: Props) {
           </Animated.View>
           <Animated.View style={stagger(1)}>
             <Field
+              icon="lock-closed-outline"
               label={t("login.password")}
               value={password}
               onChangeText={setPassword}
@@ -90,7 +92,7 @@ export default function LoginScreen({ navigation }: Props) {
           {error && <Text style={styles.error}>{error}</Text>}
 
           <Animated.View style={stagger(2)}>
-            <Button title={t("login.submit")} onPress={handleLogin} loading={loading} haptic />
+            <Button title={t("login.submit")} onPress={handleLogin} loading={loading} haptic icon="log-in-outline" />
           </Animated.View>
         </Animated.View>
 

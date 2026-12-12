@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Animated, FlatList, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { AdminStats, AdminUser, getAdminStats, getAdminUsers, updateAdminUser } from "../../api";
 import { useAuth } from "../../auth/AuthContext";
 import { CenterMessage, PressableScale } from "../../components/ui";
 import { TKey, useI18n } from "../../i18n";
+import type { IconName } from "../../icons";
 import { useCountUp, useLayoutTransition, useStagger } from "../../motion";
 import { Colors, useTheme } from "../../theme";
 
@@ -135,6 +137,7 @@ export default function UsersScreen() {
         {!isMe && (
           <View style={styles.actions}>
             <SmallButton
+              icon={banned ? "lock-open-outline" : "ban-outline"}
               label={t(banned ? "users.unban" : "users.ban")}
               color={banned ? colors.accent : colors.error}
               disabled={busy}
@@ -144,6 +147,7 @@ export default function UsersScreen() {
               }
             />
             <SmallButton
+              icon={admin ? "person-outline" : "shield-checkmark-outline"}
               label={t(admin ? "users.makeUser" : "users.makeAdmin")}
               color={colors.accent}
               disabled={busy}
@@ -163,28 +167,32 @@ export default function UsersScreen() {
       {/* Stats and search stay outside the list, so the search box keeps the keyboard */}
       {stats && (
         <View style={styles.stats}>
-          <StatCard label={t("users.statUsers")} value={stats.totalUsers} styles={styles} />
-          <StatCard label={t("users.statActive")} value={stats.activeUsers} styles={styles} />
-          <StatCard label={t("users.statBanned")} value={stats.bannedUsers} styles={styles} />
-          <StatCard label={t("users.statAiToday")} value={stats.aiRequestsToday} styles={styles} />
-          <StatCard label={t("users.statScenarios")} value={stats.scenarios} styles={styles} />
-          <StatCard label={t("users.statCourses")} value={stats.officialCourses} styles={styles} />
+          <StatCard icon="people-outline" label={t("users.statUsers")} value={stats.totalUsers} styles={styles} />
+          <StatCard icon="checkmark-circle-outline" label={t("users.statActive")} value={stats.activeUsers} styles={styles} />
+          <StatCard icon="ban-outline" label={t("users.statBanned")} value={stats.bannedUsers} styles={styles} />
+          <StatCard icon="flash-outline" label={t("users.statAiToday")} value={stats.aiRequestsToday} styles={styles} />
+          <StatCard icon="albums-outline" label={t("users.statScenarios")} value={stats.scenarios} styles={styles} />
+          <StatCard icon="school-outline" label={t("users.statCourses")} value={stats.officialCourses} styles={styles} />
           {/* Learn: lessons passed since 00:00 UTC, XP of all learners, streaks still alive */}
-          <StatCard label={t("users.statLessonsToday")} value={stats.lessonsPassedToday} styles={styles} />
-          <StatCard label={t("users.statXp")} value={stats.totalXp} styles={styles} />
-          <StatCard label={t("users.statStreaks")} value={stats.activeStreaks} styles={styles} />
+          <StatCard icon="book-outline" label={t("users.statLessonsToday")} value={stats.lessonsPassedToday} styles={styles} />
+          <StatCard icon="star-outline" label={t("users.statXp")} value={stats.totalXp} styles={styles} />
+          <StatCard icon="flame-outline" label={t("users.statStreaks")} value={stats.activeStreaks} styles={styles} />
         </View>
       )}
 
-      <TextInput
-        style={styles.search}
-        value={search}
-        onChangeText={setSearch}
-        placeholder={t("users.search")}
-        placeholderTextColor={colors.muted}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
-      />
+      {/* The search box, with a magnifier icon inside on the left */}
+      <View style={styles.searchBox}>
+        <Ionicons name="search-outline" size={18} color={colors.muted} accessible={false} />
+        <TextInput
+          style={styles.search}
+          value={search}
+          onChangeText={setSearch}
+          placeholder={t("users.search")}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+        />
+      </View>
 
       {loading ? (
         <CenterMessage loading />
@@ -196,7 +204,7 @@ export default function UsersScreen() {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
           ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
-          ListEmptyComponent={error ? undefined : <Text style={styles.empty}>{t("users.empty")}</Text>}
+          ListEmptyComponent={error ? undefined : <CenterMessage icon="people-outline" text={t("users.empty")} />}
           keyboardShouldPersistTaps="handled"
         />
       )}
@@ -207,11 +215,15 @@ export default function UsersScreen() {
 type Styles = ReturnType<typeof makeStyles>;
 
 // One number of the dashboard. It counts up to its value (and glides to a new one on refresh).
-function StatCard({ label, value, styles }: { label: string; value: number; styles: Styles }) {
+function StatCard({ icon, label, value, styles }: { icon: IconName; label: string; value: number; styles: Styles }) {
+  const { colors } = useTheme();
   const shown = useCountUp(value);
   return (
     <View style={styles.statCard}>
-      <Text style={styles.statValue}>{shown}</Text>
+      <View style={styles.statRow}>
+        <Ionicons name={icon} size={18} color={colors.accent} accessible={false} />
+        <Text style={styles.statValue}>{shown}</Text>
+      </View>
       <Text style={styles.statLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -227,14 +239,15 @@ function Badge({ text, color, styles }: { text: string; color: string; styles: S
   );
 }
 
-function SmallButton(props: { label: string; color: string; disabled: boolean; onPress: () => void; styles: Styles }) {
-  const { label, color, disabled, onPress, styles } = props;
+function SmallButton(props: { icon: IconName; label: string; color: string; disabled: boolean; onPress: () => void; styles: Styles }) {
+  const { icon, label, color, disabled, onPress, styles } = props;
   return (
     <PressableScale
       onPress={onPress}
       disabled={disabled}
       style={[styles.smallButton, { borderColor: color }, disabled && styles.dimmed]}
     >
+      <Ionicons name={icon} size={16} color={color} accessible={false} />
       <Text style={[styles.smallButtonText, { color }]}>{label}</Text>
     </PressableScale>
   );
@@ -254,19 +267,21 @@ const makeStyles = (c: Colors) =>
       paddingVertical: 10,
       alignItems: "center",
     },
+    statRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     statValue: { color: c.accent, fontSize: 22, fontWeight: "700" },
     statLabel: { color: c.muted, fontSize: 12 },
-    search: {
+    searchBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
       margin: 12,
-      color: c.text,
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,
       borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 10,
-      fontSize: 16,
     },
+    search: { flex: 1, color: c.text, paddingVertical: 10, fontSize: 16 },
     list: { paddingHorizontal: 12, paddingBottom: 24, gap: 10, flexGrow: 1 },
     row: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 8 },
     rowBanned: { borderColor: c.error },
@@ -280,9 +295,17 @@ const makeStyles = (c: Colors) =>
     badgeText: { fontSize: 12, fontWeight: "600" },
     meta: { color: c.muted, fontSize: 13 },
     actions: { flexDirection: "row", gap: 8 },
-    smallButton: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 8, alignItems: "center" },
+    smallButton: {
+      flex: 1,
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: 6,
+      borderWidth: 1,
+      borderRadius: 10,
+      paddingVertical: 8,
+    },
     smallButtonText: { fontWeight: "600" },
     dimmed: { opacity: 0.5 },
     error: { color: c.error, marginBottom: 8 },
-    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
   });

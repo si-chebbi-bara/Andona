@@ -61,10 +61,11 @@ export default function RegisterScreen({ navigation }: Props) {
 
         <Animated.View style={[styles.form, shake.style]}>
           <Animated.View style={stagger(0)}>
-            <Field label={t("register.name")} value={name} onChangeText={setName} autoComplete="name" />
+            <Field icon="person-outline" label={t("register.name")} value={name} onChangeText={setName} autoComplete="name" />
           </Animated.View>
           <Animated.View style={stagger(1)}>
             <Field
+              icon="mail-outline"
               label={t("login.email")}
               value={email}
               onChangeText={setEmail}
@@ -75,6 +76,7 @@ export default function RegisterScreen({ navigation }: Props) {
           </Animated.View>
           <Animated.View style={stagger(2)}>
             <Field
+              icon="lock-closed-outline"
               label={t("login.password")}
               value={password}
               onChangeText={setPassword}
@@ -87,7 +89,7 @@ export default function RegisterScreen({ navigation }: Props) {
           {error && <Text style={styles.error}>{error}</Text>}
 
           <Animated.View style={stagger(3)}>
-            <Button title={t("register.submit")} onPress={handleRegister} loading={loading} haptic />
+            <Button title={t("register.submit")} onPress={handleRegister} loading={loading} haptic icon="person-add-outline" />
           </Animated.View>
         </Animated.View>
 

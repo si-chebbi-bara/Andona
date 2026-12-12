@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Animated, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -30,7 +30,8 @@ export default function LessonResultScreen({ route, navigation }: Props) {
       <View style={styles.trophy}>
         {passed && <Burst colors={burstColors} />}
         <Animated.View style={pop}>
-          <Ionicons name={passed ? "trophy" : "heart-dislike"} size={84} color={passed ? colors.warning : colors.error} />
+          {/* Decoration: the title under it says passed or failed */}
+          <Ionicons name={passed ? "trophy" : "heart-dislike"} size={84} color={passed ? colors.warning : colors.error} accessible={false} />
         </Animated.View>
       </View>
       <Text style={styles.title}>{t(passed ? "result.passedTitle" : "result.failedTitle")}</Text>
@@ -39,8 +40,14 @@ export default function LessonResultScreen({ route, navigation }: Props) {
 
       {/* The cards and buttons slide up just after the icon */}
       <SlideIn delay={120} style={styles.stats}>
-        <XpStat xp={result.xpEarned} label={t("result.xp")} styles={styles} />
-        <Stat label={t("result.accuracy")} value={`${accuracy}%`} detail={`${result.correctCount}/${result.answered}`} styles={styles} />
+        <XpStat xp={result.xpEarned} label={t("result.xp")} styles={styles} color={colors.warning} />
+        <Stat
+          icon={<Ionicons name="checkmark-done-outline" size={20} color={colors.success} accessible={false} />}
+          label={t("result.accuracy")}
+          value={`${accuracy}%`}
+          detail={`${result.correctCount}/${result.answered}`}
+          styles={styles}
+        />
         {passed && result.currentStreak !== undefined && (
           <StreakStat streak={result.currentStreak} label={t("result.streak")} styles={styles} color={colors.warning} />
         )}
@@ -49,18 +56,28 @@ export default function LessonResultScreen({ route, navigation }: Props) {
 
       <SlideIn delay={200} style={styles.buttons}>
         {/* Back to the path (it reloads when it comes into view) */}
-        <Button title={t("result.continue")} onPress={() => navigation.popToTop()} />
+        <Button title={t("result.continue")} onPress={() => navigation.popToTop()} icon="arrow-forward-outline" />
         {/* A fresh attempt: replace this screen with the lesson again */}
-        <Button title={t("result.tryAgain")} variant="outline" onPress={() => navigation.replace("Lesson", { lessonId, title })} />
+        <Button
+          title={t("result.tryAgain")}
+          variant="outline"
+          onPress={() => navigation.replace("Lesson", { lessonId, title })}
+          icon="refresh-outline"
+        />
       </SlideIn>
     </ScrollView>
   );
 }
 
-function Stat({ label, value, detail, styles }: { label: string; value: string; detail?: string; styles: Styles }) {
+// One result card: an icon (decoration) and the number, then its label
+function Stat(props: { icon: ReactNode; label: string; value: string; detail?: string; styles: Styles }) {
+  const { icon, label, value, detail, styles } = props;
   return (
     <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
+      <View style={styles.statRow}>
+        {icon}
+        <Text style={styles.statValue}>{value}</Text>
+      </View>
       {detail && <Text style={styles.statDetail}>{detail}</Text>}
       <Text style={styles.statLabel}>{label}</Text>
     </View>
@@ -69,9 +86,10 @@ function Stat({ label, value, detail, styles }: { label: string; value: string; 
 
 // The XP card: the number counts up from 0 to what the server gave.
 // Its own component, so only this card redraws while it counts.
-function XpStat({ xp, label, styles }: { xp: number; label: string; styles: Styles }) {
+function XpStat({ xp, label, styles, color }: { xp: number; label: string; styles: Styles; color: string }) {
   const shown = useCountUp(xp, 800);
-  return <Stat label={label} value={`+${shown}`} styles={styles} />;
+  const icon = <Ionicons name="star" size={20} color={color} accessible={false} />;
+  return <Stat icon={icon} label={label} value={`+${shown}`} styles={styles} />;
 }
 
 // The streak card: the flame pops in a moment after the trophy

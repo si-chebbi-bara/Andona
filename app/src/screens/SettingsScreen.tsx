@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Choice, SlideIn } from "../components/ui";
 import { useI18n } from "../i18n";
+import type { IconName } from "../icons";
 import { openManual } from "../manual";
 import { usePreferences } from "../preferences";
 import { Colors, useTheme } from "../theme";
@@ -34,15 +35,22 @@ export default function SettingsScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* The whole page slides up the first time the tab opens */}
       <SlideIn style={styles.inner}>
-        <Text style={styles.section}>{t("settings.account")}</Text>
+        <SectionTitle icon="person-circle-outline" text={t("settings.account")} styles={styles} color={colors.muted} />
         <View style={styles.card}>
-          <Row label={t("settings.name")} value={user.name} styles={styles} />
-          <Row label={t("settings.email")} value={user.email} styles={styles} />
-          <Row label={t("settings.role")} value={t(user.role === "ADMIN" ? "settings.roleADMIN" : "settings.roleUSER")} styles={styles} last />
+          <Row icon="person-outline" label={t("settings.name")} value={user.name} styles={styles} color={colors.muted} />
+          <Row icon="mail-outline" label={t("settings.email")} value={user.email} styles={styles} color={colors.muted} />
+          <Row
+            icon="shield-outline"
+            label={t("settings.role")}
+            value={t(user.role === "ADMIN" ? "settings.roleADMIN" : "settings.roleUSER")}
+            styles={styles}
+            color={colors.muted}
+            last
+          />
         </View>
 
         {/* Changing these re-renders every screen at once (see i18n/index.ts and theme.ts) */}
-        <Text style={styles.section}>{t("settings.language")}</Text>
+        <SectionTitle icon="language-outline" text={t("settings.language")} styles={styles} color={colors.muted} />
         <Choice
           options={[
             { value: "system", label: t("settings.system") },
@@ -53,7 +61,7 @@ export default function SettingsScreen() {
           onChange={(value) => setPreference("language", value)}
         />
 
-        <Text style={styles.section}>{t("settings.theme")}</Text>
+        <SectionTitle icon="contrast-outline" text={t("settings.theme")} styles={styles} color={colors.muted} />
         <Choice
           options={[
             { value: "system", label: t("settings.system") },
@@ -77,8 +85,9 @@ export default function SettingsScreen() {
         />
         <Text style={styles.hint}>{t("settings.motionHint")}</Text>
 
-        <Text style={styles.section}>{t("settings.voice")}</Text>
+        <SectionTitle icon="mic-outline" text={t("settings.voice")} styles={styles} color={colors.muted} />
         <View style={[styles.card, styles.switchRow]}>
+          <Ionicons name="volume-high-outline" size={20} color={colors.accent} accessible={false} />
           <Text style={styles.switchLabel}>{t("settings.autoRead")}</Text>
           <Switch
             value={prefs.autoRead}
@@ -87,11 +96,11 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={styles.section}>{t("settings.help")}</Text>
-        <Button title={t("settings.manual")} onPress={showManual} loading={openingManual} variant="outline" />
+        <SectionTitle icon="help-circle-outline" text={t("settings.help")} styles={styles} color={colors.muted} />
+        <Button title={t("settings.manual")} onPress={showManual} loading={openingManual} variant="outline" icon="document-text-outline" />
 
         {/* Logging out deletes the saved token; the navigator then shows the Login screen */}
-        <Button title={t("settings.logout")} onPress={logout} variant="danger" style={styles.logout} />
+        <Button title={t("settings.logout")} onPress={logout} variant="danger" style={styles.logout} icon="log-out-outline" />
       </SlideIn>
     </ScrollView>
   );
@@ -107,10 +116,12 @@ function SectionTitle({ icon, text, styles, color }: { icon: IconName; text: str
   );
 }
 
-// One "label ... value" line of the account card
-function Row({ label, value, styles, last }: { label: string; value: string; styles: Styles; last?: boolean }) {
+// One "label ... value" line of the account card, with a small icon before the label
+function Row(props: { icon: IconName; label: string; value: string; styles: Styles; color: string; last?: boolean }) {
+  const { icon, label, value, styles, color, last } = props;
   return (
     <View style={[styles.row, !last && styles.rowBorder]}>
+      <Ionicons name={icon} size={18} color={color} accessible={false} />
       <Text style={styles.label}>{label}</Text>
       <Text style={styles.value} numberOfLines={1}>
         {value}
@@ -120,7 +131,6 @@ function Row({ label, value, styles, last }: { label: string; value: string; sty
 }
 
 type Styles = ReturnType<typeof makeStyles>;
-type IconName = keyof typeof Ionicons.glyphMap;
 
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
@@ -132,11 +142,11 @@ const makeStyles = (c: Colors) =>
     sectionText: { marginTop: 0 }, // the row already has the top margin
     hint: { color: c.muted, fontSize: 13 },
     card: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border },
-    row: { flexDirection: "row", justifyContent: "space-between", padding: 14, gap: 12 },
+    row: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10 },
     rowBorder: { borderBottomWidth: 1, borderColor: c.border },
     label: { color: c.muted, fontSize: 15 },
-    value: { color: c.text, fontSize: 15, flexShrink: 1 },
-    switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, gap: 12 },
-    switchLabel: { color: c.text, fontSize: 15, flexShrink: 1 },
+    value: { flex: 1, color: c.text, fontSize: 15, textAlign: "right" }, // pushed to the right end
+    switchRow: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10 },
+    switchLabel: { flex: 1, color: c.text, fontSize: 15 },
     logout: { marginTop: 24 },
   });

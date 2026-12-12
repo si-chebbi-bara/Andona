@@ -16,7 +16,7 @@ import { useAudioPlayer } from "expo-audio";
 import { Scenario, sendChat } from "../api";
 import MessageBubble, { Bubble } from "../components/MessageBubble";
 import TypingDots from "../components/TypingDots";
-import { PressableScale } from "../components/ui";
+import { CenterMessage, PressableScale } from "../components/ui";
 import { useI18n } from "../i18n";
 import { useHaptics, usePulse, useSlideUp } from "../motion";
 import { usePreferences } from "../preferences";
@@ -130,7 +130,7 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
         contentContainerStyle={styles.list}
         // Keep the newest message in view
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-        ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
+        ListEmptyComponent={<CenterMessage icon="chatbubbles-outline" text={t("chat.empty")} />}
         ListFooterComponent={loading ? <Thinking label={t("chat.thinking")} styles={styles} color={colors.accent} /> : undefined}
       />
 
@@ -169,8 +169,15 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
           editable={mic.state === "idle"}
           multiline
         />
-        <PressableScale style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
-          <Text style={styles.sendText}>{t("chat.send")}</Text>
+        {/* Send: an icon-only button, so screen readers get its name from accessibilityLabel */}
+        <PressableScale
+          style={[styles.sendButton, !canSend && styles.sendDisabled]}
+          onPress={handleSend}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel={t("chat.send")}
+        >
+          <Ionicons name="send" size={20} color={colors.onAccent} />
         </PressableScale>
       </View>
     </KeyboardAvoidingView>
@@ -194,7 +201,6 @@ const makeStyles = (c: Colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: c.background },
     list: { padding: 16, gap: 10, flexGrow: 1 },
-    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
     thinking: {
       alignSelf: "flex-start",
       flexDirection: "row",
@@ -237,11 +243,12 @@ const makeStyles = (c: Colors) =>
       fontSize: 16,
     },
     sendButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
       backgroundColor: c.accent,
-      borderRadius: 20,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
+      alignItems: "center",
+      justifyContent: "center",
     },
     sendDisabled: { opacity: 0.4 },
-    sendText: { color: c.onAccent, fontWeight: "600" },
   });

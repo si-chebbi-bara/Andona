@@ -29,19 +29,19 @@ export default function UserTabs() {
       <Tab.Screen
         name="Chat"
         component={ChatScreen}
-        options={{ title: t("chat.title"), tabBarLabel: t("tabs.chat"), tabBarIcon: tabIcon("chatbubbles-outline") }}
+        options={{ title: t("chat.title"), tabBarLabel: t("tabs.chat"), tabBarIcon: tabIcon("chatbubbles") }}
       />
       <Tab.Screen
         name="Learn"
         component={LearnStack}
         // The stack inside draws its own header (with the back arrow), so the tab hides its one.
         // Lessons + the role-play coach live here (the coach is a card on the lesson path).
-        options={{ title: t("tabs.learn"), headerShown: false, tabBarIcon: tabIcon("school-outline") }}
+        options={{ title: t("tabs.learn"), headerShown: false, tabBarIcon: tabIcon("school") }}
       />
       <Tab.Screen
         name="Settings"
         component={SettingsScreen}
-        options={{ title: t("tabs.settings"), tabBarIcon: tabIcon("settings-outline") }}
+        options={{ title: t("tabs.settings"), tabBarIcon: tabIcon("settings") }}
       />
     </Tab.Navigator>
   );

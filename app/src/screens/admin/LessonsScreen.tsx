@@ -120,6 +120,7 @@ export default function LessonsScreen({ navigation }: Props) {
         title={t(showForm ? "adminLessons.hideForm" : "adminLessons.generate")}
         variant={showForm ? "outline" : "primary"}
         onPress={() => setShowForm(!showForm)}
+        icon={showForm ? "close-outline" : "sparkles-outline"}
       />
       {showForm && (
         <GenerateForm
@@ -137,7 +138,7 @@ export default function LessonsScreen({ navigation }: Props) {
       {loading ? (
         <CenterMessage loading />
       ) : lessons.length === 0 && !error ? (
-        <Text style={styles.empty}>{t("learn.empty")}</Text>
+        <CenterMessage icon="book-outline" text={t("learn.empty")} />
       ) : (
         lessons.map((lesson, index) => (
           <Animated.View key={lesson.id} style={stagger(index)}>
@@ -162,14 +163,22 @@ export default function LessonsScreen({ navigation }: Props) {
                 />
               </View>
               <View style={styles.rowBottom}>
-                {/* key: a new text when it changes, so the layout transition cross-fades it */}
-                <Text key={String(lesson.isActive)} style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
-                  {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
-                </Text>
+                {/* key: a new row when it changes, so the layout transition cross-fades it */}
+                <View key={String(lesson.isActive)} style={styles.statusRow}>
+                  <Ionicons
+                    name={lesson.isActive ? "eye-outline" : "eye-off-outline"}
+                    size={16}
+                    color={lesson.isActive ? colors.success : colors.warning}
+                    accessible={false}
+                  />
+                  <Text style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
+                    {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
+                  </Text>
+                </View>
                 <View style={styles.arrows}>
-                  <ArrowButton icon="arrow-up" label={t("adminLessons.moveUp")} disabled={index === 0 || busyId !== null} onPress={() => move(index, -1)} styles={styles} colors={colors} />
+                  <ArrowButton icon="arrow-up-outline" label={t("adminLessons.moveUp")} disabled={index === 0 || busyId !== null} onPress={() => move(index, -1)} styles={styles} colors={colors} />
                   <ArrowButton
-                    icon="arrow-down"
+                    icon="arrow-down-outline"
                     label={t("adminLessons.moveDown")}
                     disabled={index === lessons.length - 1 || busyId !== null}
                     onPress={() => move(index, 1)}
@@ -189,7 +198,7 @@ export default function LessonsScreen({ navigation }: Props) {
 type Styles = ReturnType<typeof makeStyles>;
 
 function ArrowButton(props: {
-  icon: "arrow-up" | "arrow-down";
+  icon: "arrow-up-outline" | "arrow-down-outline";
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -237,12 +246,12 @@ function GenerateForm({ language, onCreated }: { language: Language; onCreated: 
     <SlideIn style={styles.form}>
       <Text style={styles.label}>{t("adminLessons.level")}</Text>
       <Choice options={LEVELS.map((l) => ({ value: l, label: l }))} value={level} onChange={setLevel} />
-      <Field label={t("adminLessons.topic")} value={topic} onChangeText={setTopic} maxLength={100} />
+      <Field icon="bulb-outline" label={t("adminLessons.topic")} value={topic} onChangeText={setTopic} maxLength={100} />
       <Text style={styles.label}>{t("adminLessons.count")}</Text>
       <Choice options={COUNTS.map((n) => ({ value: n, label: n }))} value={count} onChange={setCount} />
       <Text style={styles.note}>{t("adminLessons.generateNote")}</Text>
       {error && <Text style={styles.error}>{error}</Text>}
-      <Button title={t("adminLessons.create")} onPress={submit} loading={saving} haptic />
+      <Button title={t("adminLessons.create")} onPress={submit} loading={saving} haptic icon="sparkles-outline" />
     </SlideIn>
   );
 }
@@ -262,10 +271,10 @@ const makeStyles = (c: Colors) =>
     title: { color: c.text, fontSize: 16, fontWeight: "600" },
     meta: { color: c.muted, fontSize: 13 },
     rowBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    statusRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     status: { fontSize: 13, fontWeight: "600" },
     arrows: { flexDirection: "row", gap: 8 },
     arrow: { borderWidth: 1, borderColor: c.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
     dimmed: { opacity: 0.4 },
     error: { color: c.error },
-    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
   });
