@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../auth/AuthContext";
 import { Button, Field } from "../components/ui";
 import { useI18n } from "../i18n";
+import { usePopIn, useShake, useStagger } from "../motion";
 import type { AuthStackParamList } from "../navigation/types";
 import { Colors, useTheme } from "../theme";
 
@@ -23,10 +24,21 @@ export default function LoginScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Animations: the logo pops in, the 2 fields and the button slide up one after
+  // another, and the form shakes when the login fails (all skipped with reduced motion)
+  const logoPop = usePopIn();
+  const stagger = useStagger(3);
+  const shake = useShake();
+
+  function fail(message: string) {
+    setError(message);
+    shake.shake();
+  }
+
   async function handleLogin() {
     // Check on the phone first: no need to call the server for an obvious mistake
-    if (!EMAIL_PATTERN.test(email.trim())) return setError(t("validation.emailInvalid"));
-    if (!password) return setError(t("validation.passwordRequired"));
+    if (!EMAIL_PATTERN.test(email.trim())) return fail(t("validation.emailInvalid"));
+    if (!password) return fail(t("validation.passwordRequired"));
 
     setError(null);
     clearNotice();
@@ -36,7 +48,7 @@ export default function LoginScreen({ navigation }: Props) {
       await login(email.trim(), password);
     } catch (e) {
       // Wrong password, banned account, server off...: the message comes from api.ts
-      setError(e instanceof Error ? e.message : t("common.genericError"));
+      fail(e instanceof Error ? e.message : t("common.genericError"));
       setLoading(false);
     }
   }
@@ -46,35 +58,43 @@ export default function LoginScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* One require, three files: the phone picks logo.png, logo@2x.png or logo@3x.png
             from its screen density (a "resolution qualifier"). The tag in the corner shows which. */}
-        <Image source={require("../../assets/images/logo.png")} style={styles.logo} />
+        <Animated.Image source={require("../../assets/images/logo.png")} style={[styles.logo, logoPop]} />
         <Text style={styles.title}>{t("login.title")}</Text>
         <Text style={styles.subtitle}>{t("login.subtitle")}</Text>
 
         {/* Why the last session ended (banned, expired) */}
         {notice && <Text style={styles.notice}>{notice}</Text>}
 
-        <View style={styles.form}>
-          <Field
-            label={t("login.email")}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-          />
-          <Field
-            label={t("login.password")}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="password"
-            onSubmitEditing={handleLogin}
-          />
+        <Animated.View style={[styles.form, shake.style]}>
+          <Animated.View style={stagger(0)}>
+            <Field
+              icon="mail-outline"
+              label={t("login.email")}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+            />
+          </Animated.View>
+          <Animated.View style={stagger(1)}>
+            <Field
+              icon="lock-closed-outline"
+              label={t("login.password")}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="password"
+              onSubmitEditing={handleLogin}
+            />
+          </Animated.View>
 
           {error && <Text style={styles.error}>{error}</Text>}
 
-          <Button title={t("login.submit")} onPress={handleLogin} loading={loading} />
-        </View>
+          <Animated.View style={stagger(2)}>
+            <Button title={t("login.submit")} onPress={handleLogin} loading={loading} haptic icon="log-in-outline" />
+          </Animated.View>
+        </Animated.View>
 
         <View style={styles.switchRow}>
           <Text style={styles.muted}>{t("login.noAccount")} </Text>

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Animated, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AdminExercise, AdminLesson, deleteExercise, getAdminLesson, updateAdminLesson } from "../../api";
-import { Button, CenterMessage } from "../../components/ui";
+import { Button, CenterMessage, PressableScale, SlideIn } from "../../components/ui";
 import { TKey, useI18n } from "../../i18n";
+import { EXERCISE_ICONS } from "../../icons";
+import { useLayoutTransition, useStagger } from "../../motion";
 import type { AdminLessonStackParamList } from "../../navigation/types";
 import { Colors, useTheme } from "../../theme";
 
@@ -25,6 +28,8 @@ export default function LessonDetailScreen({ route }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const stagger = useStagger(lesson?.exercises.length ?? 0); // the exercise cards slide in
+  const layoutTransition = useLayoutTransition();
 
   const load = useCallback(async () => {
     try {
@@ -50,6 +55,7 @@ export default function LessonDetailScreen({ route }: Props) {
     setBusy(true);
     try {
       const updated = await updateAdminLesson(lesson.id, { isActive: !lesson.isActive });
+      layoutTransition(); // the "Visible / Hidden" text cross-fades
       setLesson({ ...lesson, ...updated });
     } catch (e) {
       Alert.alert(t("common.genericError"), e instanceof Error ? e.message : "");
@@ -70,6 +76,7 @@ export default function LessonDetailScreen({ route }: Props) {
     setBusy(true);
     try {
       const { exerciseCount } = await deleteExercise(lesson.id, exercise.id);
+      layoutTransition(); // the card fades out and the ones below slide up
       setLesson({ ...lesson, exerciseCount, exercises: lesson.exercises.filter((e) => e.id !== exercise.id) });
     } catch (e) {
       // e.g. "A lesson needs at least one exercise." (409)
@@ -88,34 +95,48 @@ export default function LessonDetailScreen({ route }: Props) {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
     >
-      <View style={styles.card}>
+      <SlideIn style={styles.card}>
         <Text style={styles.title}>
           {FLAGS[lesson.language]} {lesson.title}
         </Text>
         <Text style={styles.meta}>{t("adminLessons.meta", { order: lesson.order, level: lesson.level, n: lesson.exerciseCount })}</Text>
         <Text style={styles.description}>{lesson.description}</Text>
-        <Text style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
-          {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
-        </Text>
-      </View>
+        {/* key: a new row when it changes, so the layout transition cross-fades it */}
+        <View key={String(lesson.isActive)} style={styles.statusRow}>
+          <Ionicons
+            name={lesson.isActive ? "eye-outline" : "eye-off-outline"}
+            size={16}
+            color={lesson.isActive ? colors.success : colors.warning}
+            accessible={false}
+          />
+          <Text style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
+            {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
+          </Text>
+        </View>
+      </SlideIn>
 
       <Button
         title={t(lesson.isActive ? "adminLessons.deactivate" : "adminLessons.activate")}
         variant={lesson.isActive ? "outline" : "primary"}
         onPress={toggleActive}
         loading={busy}
+        icon={lesson.isActive ? "eye-off-outline" : "eye-outline"}
       />
 
       <Text style={styles.section}>{t("adminLessons.exercises")}</Text>
       {lesson.exercises.map((exercise, index) => (
-        <View key={exercise.id} style={styles.card}>
+        <Animated.View key={exercise.id} style={[styles.card, stagger(index)]}>
           <View style={styles.exerciseTop}>
-            <Text style={styles.type}>
-              {index + 1}. {t(`adminLessons.type${exercise.type}` as TKey)}
-            </Text>
-            <Pressable onPress={() => confirmDelete(exercise)} disabled={busy} style={[styles.delete, busy && styles.dimmed]}>
+            <View style={styles.typeRow}>
+              <Ionicons name={EXERCISE_ICONS[exercise.type]} size={16} color={colors.accent} accessible={false} />
+              <Text style={styles.type}>
+                {index + 1}. {t(`adminLessons.type${exercise.type}` as TKey)}
+              </Text>
+            </View>
+            <PressableScale onPress={() => confirmDelete(exercise)} disabled={busy} style={[styles.delete, busy && styles.dimmed]}>
+              <Ionicons name="trash-outline" size={15} color={colors.error} accessible={false} />
               <Text style={styles.deleteText}>{t("adminLessons.delete")}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
           <Text style={styles.prompt}>{exercise.prompt}</Text>
           {exercise.choices && <Text style={styles.detail}>{t("adminLessons.choices", { list: exercise.choices.join(" · ") })}</Text>}
@@ -123,8 +144,13 @@ export default function LessonDetailScreen({ route }: Props) {
           {!!exercise.acceptedAnswers?.length && (
             <Text style={styles.detail}>{t("adminLessons.accepted", { list: exercise.acceptedAnswers.join(" · ") })}</Text>
           )}
-          {!!exercise.hint && <Text style={styles.detail}>💡 {t("lesson.hint", { hint: exercise.hint })}</Text>}
-        </View>
+          {!!exercise.hint && (
+            <View style={styles.typeRow}>
+              <Ionicons name="bulb-outline" size={14} color={colors.muted} accessible={false} />
+              <Text style={[styles.detail, styles.flex]}>{t("lesson.hint", { hint: exercise.hint })}</Text>
+            </View>
+          )}
+        </Animated.View>
       ))}
     </ScrollView>
   );
@@ -138,11 +164,23 @@ const makeStyles = (c: Colors) =>
     title: { color: c.text, fontSize: 18, fontWeight: "700" },
     meta: { color: c.muted, fontSize: 13 },
     description: { color: c.text, fontSize: 14 },
+    statusRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     status: { fontSize: 13, fontWeight: "600" },
+    flex: { flex: 1 },
     section: { color: c.muted, fontSize: 13, fontWeight: "600", textTransform: "uppercase", marginTop: 6 },
     exerciseTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    typeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     type: { color: c.accent, fontSize: 13, fontWeight: "700" },
-    delete: { borderWidth: 1, borderColor: c.error, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
+    delete: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      borderWidth: 1,
+      borderColor: c.error,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
     deleteText: { color: c.error, fontWeight: "600", fontSize: 13 },
     dimmed: { opacity: 0.5 },
     prompt: { color: c.text, fontSize: 16 },

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Animated, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { AdminLesson, generateLesson, getAdminLessons, Language, Level, updateAdminLesson } from "../../api";
-import { Button, CenterMessage, Choice, Field } from "../../components/ui";
+import { Button, CenterMessage, Choice, Field, PressableScale, SlideIn } from "../../components/ui";
 import { useI18n } from "../../i18n";
+import { useLayoutTransition, useStagger } from "../../motion";
 import type { AdminLessonStackParamList } from "../../navigation/types";
 import { Colors, useTheme } from "../../theme";
 
@@ -28,6 +29,8 @@ export default function LessonsScreen({ navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null); // row waiting for the server
+  const stagger = useStagger(loading ? 0 : lessons.length); // the rows slide in one after another
+  const layoutTransition = useLayoutTransition();
 
   const load = useCallback(async () => {
     try {
@@ -53,7 +56,10 @@ export default function LessonsScreen({ navigation }: Props) {
 
   // Same optimistic switch as the scenarios: it moves at once, and back if the server refuses
   async function toggleActive(lesson: AdminLesson, isActive: boolean) {
-    const replace = (value: boolean) => setLessons((list) => list.map((l) => (l.id === lesson.id ? { ...l, isActive: value } : l)));
+    const replace = (value: boolean) => {
+      layoutTransition(); // the "Visible / Hidden" text cross-fades
+      setLessons((list) => list.map((l) => (l.id === lesson.id ? { ...l, isActive: value } : l)));
+    };
     replace(isActive);
     try {
       await updateAdminLesson(lesson.id, { isActive });
@@ -76,7 +82,10 @@ export default function LessonsScreen({ navigation }: Props) {
         await updateAdminLesson(a.id, { order: b.order });
         await updateAdminLesson(b.id, { order: a.order });
       }
-      await load(); // the server sorts the path
+      // The server sorts the path. With the layout transition the two rows glide to their new places.
+      const list = await getAdminLessons(language);
+      layoutTransition();
+      setLessons(list);
     } catch (e) {
       Alert.alert(t("common.genericError"), e instanceof Error ? e.message : "");
     } finally {
@@ -111,6 +120,7 @@ export default function LessonsScreen({ navigation }: Props) {
         title={t(showForm ? "adminLessons.hideForm" : "adminLessons.generate")}
         variant={showForm ? "outline" : "primary"}
         onPress={() => setShowForm(!showForm)}
+        icon={showForm ? "close-outline" : "sparkles-outline"}
       />
       {showForm && (
         <GenerateForm
@@ -128,47 +138,57 @@ export default function LessonsScreen({ navigation }: Props) {
       {loading ? (
         <CenterMessage loading />
       ) : lessons.length === 0 && !error ? (
-        <Text style={styles.empty}>{t("learn.empty")}</Text>
+        <CenterMessage icon="book-outline" text={t("learn.empty")} />
       ) : (
         lessons.map((lesson, index) => (
-          <Pressable
-            key={lesson.id}
-            style={({ pressed }) => [styles.row, !lesson.isActive && styles.rowHidden, pressed && styles.pressed]}
-            onPress={() => navigation.navigate("LessonDetail", { lessonId: lesson.id, title: lesson.title })}
-          >
-            <View style={styles.rowTop}>
-              <View style={styles.flex}>
-                <Text style={styles.title} numberOfLines={2}>
-                  {lesson.title}
-                </Text>
-                <Text style={styles.meta}>
-                  {t("adminLessons.meta", { order: lesson.order, level: lesson.level, n: lesson.exerciseCount })}
-                </Text>
-              </View>
-              <Switch
-                value={lesson.isActive}
-                onValueChange={(value) => toggleActive(lesson, value)}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                accessibilityLabel={t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
-              />
-            </View>
-            <View style={styles.rowBottom}>
-              <Text style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
-                {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
-              </Text>
-              <View style={styles.arrows}>
-                <ArrowButton icon="arrow-up" label={t("adminLessons.moveUp")} disabled={index === 0 || busyId !== null} onPress={() => move(index, -1)} styles={styles} colors={colors} />
-                <ArrowButton
-                  icon="arrow-down"
-                  label={t("adminLessons.moveDown")}
-                  disabled={index === lessons.length - 1 || busyId !== null}
-                  onPress={() => move(index, 1)}
-                  styles={styles}
-                  colors={colors}
+          <Animated.View key={lesson.id} style={stagger(index)}>
+            <PressableScale
+              style={[styles.row, !lesson.isActive && styles.rowHidden]}
+              onPress={() => navigation.navigate("LessonDetail", { lessonId: lesson.id, title: lesson.title })}
+            >
+              <View style={styles.rowTop}>
+                <View style={styles.flex}>
+                  <Text style={styles.title} numberOfLines={2}>
+                    {lesson.title}
+                  </Text>
+                  <Text style={styles.meta}>
+                    {t("adminLessons.meta", { order: lesson.order, level: lesson.level, n: lesson.exerciseCount })}
+                  </Text>
+                </View>
+                <Switch
+                  value={lesson.isActive}
+                  onValueChange={(value) => toggleActive(lesson, value)}
+                  trackColor={{ true: colors.accent, false: colors.border }}
+                  accessibilityLabel={t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
                 />
               </View>
-            </View>
-          </Pressable>
+              <View style={styles.rowBottom}>
+                {/* key: a new row when it changes, so the layout transition cross-fades it */}
+                <View key={String(lesson.isActive)} style={styles.statusRow}>
+                  <Ionicons
+                    name={lesson.isActive ? "eye-outline" : "eye-off-outline"}
+                    size={16}
+                    color={lesson.isActive ? colors.success : colors.warning}
+                    accessible={false}
+                  />
+                  <Text style={[styles.status, { color: lesson.isActive ? colors.success : colors.warning }]}>
+                    {t(lesson.isActive ? "adminLessons.visible" : "adminLessons.hidden")}
+                  </Text>
+                </View>
+                <View style={styles.arrows}>
+                  <ArrowButton icon="arrow-up-outline" label={t("adminLessons.moveUp")} disabled={index === 0 || busyId !== null} onPress={() => move(index, -1)} styles={styles} colors={colors} />
+                  <ArrowButton
+                    icon="arrow-down-outline"
+                    label={t("adminLessons.moveDown")}
+                    disabled={index === lessons.length - 1 || busyId !== null}
+                    onPress={() => move(index, 1)}
+                    styles={styles}
+                    colors={colors}
+                  />
+                </View>
+              </View>
+            </PressableScale>
+          </Animated.View>
         ))
       )}
     </ScrollView>
@@ -178,7 +198,7 @@ export default function LessonsScreen({ navigation }: Props) {
 type Styles = ReturnType<typeof makeStyles>;
 
 function ArrowButton(props: {
-  icon: "arrow-up" | "arrow-down";
+  icon: "arrow-up-outline" | "arrow-down-outline";
   label: string;
   disabled: boolean;
   onPress: () => void;
@@ -187,9 +207,9 @@ function ArrowButton(props: {
 }) {
   const { icon, label, disabled, onPress, styles, colors } = props;
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.arrow, disabled && styles.dimmed]}>
+    <PressableScale onPress={onPress} disabled={disabled} accessibilityLabel={label} style={[styles.arrow, disabled && styles.dimmed]}>
       <Ionicons name={icon} size={18} color={colors.accent} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -221,17 +241,18 @@ function GenerateForm({ language, onCreated }: { language: Language; onCreated: 
     }
   }
 
+  // The form slides in when "Generate with AI" opens it
   return (
-    <View style={styles.form}>
+    <SlideIn style={styles.form}>
       <Text style={styles.label}>{t("adminLessons.level")}</Text>
       <Choice options={LEVELS.map((l) => ({ value: l, label: l }))} value={level} onChange={setLevel} />
-      <Field label={t("adminLessons.topic")} value={topic} onChangeText={setTopic} maxLength={100} />
+      <Field icon="bulb-outline" label={t("adminLessons.topic")} value={topic} onChangeText={setTopic} maxLength={100} />
       <Text style={styles.label}>{t("adminLessons.count")}</Text>
       <Choice options={COUNTS.map((n) => ({ value: n, label: n }))} value={count} onChange={setCount} />
       <Text style={styles.note}>{t("adminLessons.generateNote")}</Text>
       {error && <Text style={styles.error}>{error}</Text>}
-      <Button title={t("adminLessons.create")} onPress={submit} loading={saving} />
-    </View>
+      <Button title={t("adminLessons.create")} onPress={submit} loading={saving} haptic icon="sparkles-outline" />
+    </SlideIn>
   );
 }
 
@@ -246,15 +267,14 @@ const makeStyles = (c: Colors) =>
     note: { color: c.muted, fontSize: 13 },
     row: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 8 },
     rowHidden: { borderStyle: "dashed", borderColor: c.warning },
-    pressed: { opacity: 0.7 },
     rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { color: c.text, fontSize: 16, fontWeight: "600" },
     meta: { color: c.muted, fontSize: 13 },
     rowBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    statusRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     status: { fontSize: 13, fontWeight: "600" },
     arrows: { flexDirection: "row", gap: 8 },
     arrow: { borderWidth: 1, borderColor: c.accent, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
     dimmed: { opacity: 0.4 },
     error: { color: c.error },
-    empty: { color: c.muted, textAlign: "center", marginTop: 40 },
   });

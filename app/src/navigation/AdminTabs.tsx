@@ -4,6 +4,7 @@ import SettingsScreen from "../screens/SettingsScreen";
 import ScenariosScreen from "../screens/admin/ScenariosScreen";
 import UsersScreen from "../screens/admin/UsersScreen";
 import { useI18n } from "../i18n";
+import { useTabAnimation } from "../motion";
 import { useTheme } from "../theme";
 import AdminLessonStack from "./AdminLessonStack";
 import { tabIcon } from "./tabIcon";
@@ -16,6 +17,7 @@ const Tab = createBottomTabNavigator<AdminTabParamList>();
 export default function AdminTabs() {
   const { t } = useI18n();
   const { colors } = useTheme();
+  const animation = useTabAnimation(); // slight shift between tabs, or none with reduced motion
 
   return (
     <Tab.Navigator
@@ -23,33 +25,34 @@ export default function AdminTabs() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         tabBarHideOnKeyboard: true,
+        animation,
       }}
     >
       <Tab.Screen
         name="Users"
         component={UsersScreen}
-        options={{ title: t("tabs.users"), tabBarIcon: tabIcon("people-outline") }}
+        options={{ title: t("tabs.users"), tabBarIcon: tabIcon("people") }}
       />
       <Tab.Screen
         name="Lessons"
         component={AdminLessonStack}
         // The stack inside draws its own header (with the back arrow from a lesson)
-        options={{ title: t("tabs.lessons"), headerShown: false, tabBarIcon: tabIcon("book-outline") }}
+        options={{ title: t("tabs.lessons"), headerShown: false, tabBarIcon: tabIcon("book") }}
       />
       <Tab.Screen
         name="Scenarios"
         component={ScenariosScreen}
-        options={{ title: t("tabs.scenarios"), tabBarIcon: tabIcon("albums-outline") }}
+        options={{ title: t("tabs.scenarios"), tabBarIcon: tabIcon("albums") }}
       />
       <Tab.Screen
         name="Chat"
         component={ChatScreen}
-        options={{ title: t("chat.title"), tabBarLabel: t("tabs.chat"), tabBarIcon: tabIcon("chatbubbles-outline") }}
+        options={{ title: t("chat.title"), tabBarLabel: t("tabs.chat"), tabBarIcon: tabIcon("chatbubbles") }}
       />
       <Tab.Screen
         name="Settings"
         component={SettingsScreen}
-        options={{ title: t("tabs.settings"), tabBarIcon: tabIcon("settings-outline") }}
+        options={{ title: t("tabs.settings"), tabBarIcon: tabIcon("settings") }}
       />
     </Tab.Navigator>
   );

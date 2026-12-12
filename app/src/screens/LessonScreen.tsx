@@ -16,8 +16,10 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAudioPlayer } from "expo-audio";
 import { answerExercise, AnswerResult, LessonStart, startLesson } from "../api";
-import { Button, CenterMessage } from "../components/ui";
+import { Button, CenterMessage, PressableScale, SlideIn } from "../components/ui";
 import { TKey, useI18n } from "../i18n";
+import { EXERCISE_ICONS } from "../icons";
+import { useAnimatedTo, useHaptics, usePulse, useReducedMotion, useSlideUp } from "../motion";
 import type { LearnStackParamList } from "../navigation/types";
 import { Colors, useTheme } from "../theme";
 import { speak, stopSpeaking, useVoiceInput } from "../voice";
@@ -49,6 +51,8 @@ export default function LessonScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const shake = useRef(new Animated.Value(0)).current; // hearts animation, -1 .. 1
+  const reduced = useReducedMotion();
+  const haptics = useHaptics();
 
   // Our own short sounds (assets/sounds), played after each check
   const correctSound = useAudioPlayer(require("../../assets/sounds/correct.wav"));
@@ -81,6 +85,14 @@ export default function LessonScreen({ route, navigation }: Props) {
   const exercise = lesson?.exercises[index];
   const lessonLanguage = lesson?.lesson.language ?? "EN";
 
+  // Animations (hooks must run on every render, so they are here, before the early returns):
+  // the progress bar glides to its new length, the speaker and the mic breathe while active.
+  const total = lesson?.exercises.length ?? 1;
+  const done = index + (feedback ? 1 : 0);
+  const progress = useAnimatedTo(done / total);
+  const speakerPulse = usePulse(speaking);
+  const micPulse = usePulse(mic.state === "recording", 1.1);
+
   // A listening exercise reads its sentence as soon as it appears
   useEffect(() => {
     if (exercise?.type !== "LISTEN_TYPE") return;
@@ -97,8 +109,9 @@ export default function LessonScreen({ route, navigation }: Props) {
     player.seekTo(0).then(() => player.play()).catch(() => {}); // rewind, so it plays every time
   }
 
-  // A small shake of the hearts when one is lost
+  // A small shake of the hearts when one is lost (not with reduced motion: the empty heart says it)
   function shakeHearts() {
+    if (reduced) return;
     shake.setValue(0);
     Animated.sequence([
       Animated.timing(shake, { toValue: 1, duration: 60, useNativeDriver: true }),
@@ -114,6 +127,7 @@ export default function LessonScreen({ route, navigation }: Props) {
   async function check() {
     if (!lesson || !exercise || !answer || !canCheck) return;
     stopSpeaking();
+    haptics.light();
     setChecking(true);
     setError(null);
     try {
@@ -122,6 +136,8 @@ export default function LessonScreen({ route, navigation }: Props) {
       if (result.heartsLeft < hearts) shakeHearts();
       setHearts(result.heartsLeft);
       playSound(result.correct ? correctSound : wrongSound);
+      if (result.correct) haptics.success();
+      else haptics.error();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.genericError")); // the learner can check again
     } finally {
@@ -158,8 +174,6 @@ export default function LessonScreen({ route, navigation }: Props) {
     return <CenterMessage text={t("common.genericError")} error onRetry={() => navigation.goBack()} retryLabel={t("result.continue")} />;
   }
 
-  const total = lesson.exercises.length;
-  const done = index + (feedback ? 1 : 0);
   const instruction: TKey = {
     MULTIPLE_CHOICE: "lesson.pick" as const,
     TRANSLATE: lessonLanguage === "EN" ? ("lesson.translateEN" as const) : ("lesson.translateFR" as const),
@@ -192,10 +206,14 @@ export default function LessonScreen({ route, navigation }: Props) {
     >
       {/* Progress bar and hearts */}
       <View style={styles.topBar}>
-        <View style={styles.track} accessibilityLabel={t("lesson.progress", { done, total })}>
-          <View style={[styles.fill, { width: `${(done / total) * 100}%` }]} />
+        {/* accessible: screen readers read the label ("Exercise 2 of 7"), not the bars */}
+        <View style={styles.track} accessible accessibilityLabel={t("lesson.progress", { done, total })}>
+          {/* A full-width bar, scaled from the left: scaleX 0.5 = half done.
+              (scale is a transform, so it runs on the native driver; width can't) */}
+          <Animated.View style={[styles.fill, { transform: [{ scaleX: progress }] }]} />
         </View>
         <Animated.View
+          accessible
           accessibilityLabel={t("lesson.hearts", { n: hearts })}
           style={[
             styles.hearts,
@@ -214,124 +232,161 @@ export default function LessonScreen({ route, navigation }: Props) {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={styles.instruction}>{t(instruction)}</Text>
+        {/* key={index}: a new exercise is a new SlideIn, so it slides in again */}
+        <SlideIn key={index} style={styles.exercise}>
+          {/* The exercise type: its icon, then the instruction */}
+          <View style={styles.instructionRow}>
+            <Ionicons name={EXERCISE_ICONS[exercise.type]} size={18} color={colors.muted} accessible={false} />
+            <Text style={styles.instruction}>{t(instruction)}</Text>
+          </View>
 
-        {exercise.type === "MULTIPLE_CHOICE" && (
-          <>
-            <Text style={styles.prompt}>{exercise.prompt}</Text>
-            <View style={styles.choices}>
-              {(exercise.choices ?? []).map((option) => {
-                const picked = choice === option;
-                const right = feedback && option === feedback.correctAnswer;
-                const wrongPick = feedback && picked && !feedback.correct;
-                return (
-                  <Pressable
-                    key={option}
-                    disabled={locked}
-                    onPress={() => setChoice(option)}
-                    style={[styles.choice, picked && styles.choicePicked, right && styles.choiceRight, wrongPick && styles.choiceWrong]}
-                  >
-                    <Text style={styles.choiceText}>{option}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        )}
-
-        {exercise.type === "TRANSLATE" && (
-          <>
-            <View style={styles.card}>
+          {exercise.type === "MULTIPLE_CHOICE" && (
+            <>
               <Text style={styles.prompt}>{exercise.prompt}</Text>
-            </View>
-            {answerBox}
-          </>
-        )}
+              <View style={styles.choices}>
+                {(exercise.choices ?? []).map((option) => {
+                  const picked = choice === option;
+                  const right = feedback && option === feedback.correctAnswer;
+                  const wrongPick = feedback && picked && !feedback.correct;
+                  return (
+                    <PressableScale
+                      key={option}
+                      disabled={locked}
+                      onPress={() => setChoice(option)}
+                      style={[styles.choice, picked && styles.choicePicked, right && styles.choiceRight, wrongPick && styles.choiceWrong]}
+                    >
+                      <Text style={styles.choiceText}>{option}</Text>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
-        {/* The sentence is NOT shown: the learner only hears it */}
-        {exercise.type === "LISTEN_TYPE" && (
-          <>
-            <View style={styles.listenRow}>
-              <Pressable
-                style={[styles.bigSpeaker, speaking && styles.speakerOn]}
-                onPress={() => play(exercise.prompt)}
-                accessibilityLabel={t("lesson.play")}
-              >
-                <Ionicons name="volume-high" size={36} color={colors.onAccent} />
-              </Pressable>
-              <Pressable style={styles.slow} onPress={() => play(exercise.prompt, 0.6)}>
-                <Text style={styles.slowText}>{t("lesson.playSlow")}</Text>
-              </Pressable>
-            </View>
-            {answerBox}
-          </>
-        )}
+          {exercise.type === "TRANSLATE" && (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.prompt}>{exercise.prompt}</Text>
+              </View>
+              {answerBox}
+            </>
+          )}
 
-        {exercise.type === "SPEAK" && (
-          <>
-            <View style={[styles.card, styles.speakCard]}>
-              <Text style={[styles.prompt, styles.flex]}>{exercise.prompt}</Text>
-              <Pressable onPress={() => play(exercise.prompt)} accessibilityLabel={t("lesson.play")}>
-                <Ionicons name="volume-medium-outline" size={26} color={colors.accent} />
-              </Pressable>
-            </View>
-            {/* Tap to record, tap again to stop: the server turns the voice into text */}
-            <Pressable
-              style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
-              onPress={mic.toggle}
-              disabled={locked || mic.state === "transcribing"}
-              accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
-            >
-              {mic.state === "transcribing" ? (
-                <ActivityIndicator color={colors.accent} />
-              ) : (
-                <Ionicons
-                  name={mic.state === "recording" ? "stop" : "mic"}
-                  size={34}
-                  color={mic.state === "recording" ? colors.onAccent : colors.accent}
-                />
-              )}
-            </Pressable>
-            <Text style={styles.micHint}>
-              {t(mic.state === "recording" ? "voice.listening" : mic.state === "transcribing" ? "voice.transcribing" : "lesson.speakOrType")}
-            </Text>
-            {answerBox}
-          </>
-        )}
+          {/* The sentence is NOT shown: the learner only hears it */}
+          {exercise.type === "LISTEN_TYPE" && (
+            <>
+              <View style={styles.listenRow}>
+                <Animated.View style={speakerPulse}>
+                  <PressableScale
+                    style={[styles.bigSpeaker, speaking && styles.speakerOn]}
+                    onPress={() => play(exercise.prompt)}
+                    accessibilityLabel={t("lesson.play")}
+                  >
+                    <Ionicons name="volume-high" size={36} color={colors.onAccent} />
+                  </PressableScale>
+                </Animated.View>
+                <Pressable style={styles.slow} onPress={() => play(exercise.prompt, 0.6)}>
+                  <Ionicons name="speedometer-outline" size={16} color={colors.accent} accessible={false} />
+                  <Text style={styles.slowText}>{t("lesson.playSlow")}</Text>
+                </Pressable>
+              </View>
+              {answerBox}
+            </>
+          )}
 
-        {!!exercise.hint &&
-          !feedback &&
-          (hintShown ? (
-            <Text style={styles.hint}>💡 {t("lesson.hint", { hint: exercise.hint })}</Text>
-          ) : (
-            <Pressable onPress={() => setHintShown(true)}>
-              <Text style={styles.hintLink}>💡 {t("lesson.showHint")}</Text>
-            </Pressable>
-          ))}
+          {exercise.type === "SPEAK" && (
+            <>
+              <View style={[styles.card, styles.speakCard]}>
+                <Text style={[styles.prompt, styles.flex]}>{exercise.prompt}</Text>
+                <Pressable onPress={() => play(exercise.prompt)} accessibilityLabel={t("lesson.play")}>
+                  <Ionicons name="volume-medium-outline" size={26} color={colors.accent} />
+                </Pressable>
+              </View>
+              {/* Tap to record, tap again to stop: the server turns the voice into text */}
+              <Animated.View style={[styles.micWrap, micPulse]}>
+                <PressableScale
+                  style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
+                  onPress={mic.toggle}
+                  disabled={locked || mic.state === "transcribing"}
+                  accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
+                >
+                  {mic.state === "transcribing" ? (
+                    <ActivityIndicator color={colors.accent} />
+                  ) : (
+                    <Ionicons
+                      name={mic.state === "recording" ? "stop" : "mic"}
+                      size={34}
+                      color={mic.state === "recording" ? colors.onAccent : colors.accent}
+                    />
+                  )}
+                </PressableScale>
+              </Animated.View>
+              <Text style={styles.micHint}>
+                {t(mic.state === "recording" ? "voice.listening" : mic.state === "transcribing" ? "voice.transcribing" : "lesson.speakOrType")}
+              </Text>
+              {answerBox}
+            </>
+          )}
+
+          {!!exercise.hint &&
+            !feedback &&
+            (hintShown ? (
+              <View style={styles.hintRow}>
+                <Ionicons name="bulb" size={16} color={colors.warning} accessible={false} />
+                <Text style={[styles.hint, styles.flex]}>{t("lesson.hint", { hint: exercise.hint })}</Text>
+              </View>
+            ) : (
+              <Pressable onPress={() => setHintShown(true)} style={styles.hintRow}>
+                <Ionicons name="bulb-outline" size={16} color={colors.accent} accessible={false} />
+                <Text style={styles.hintLink}>{t("lesson.showHint")}</Text>
+              </Pressable>
+            ))}
+        </SlideIn>
       </ScrollView>
 
       {/* The server's verdict: green, or red with the right answer and the AI's comment */}
-      {feedback && (
-        <View style={[styles.feedback, feedback.correct ? styles.feedbackRight : styles.feedbackWrong]}>
-          <Text style={[styles.feedbackTitle, { color: feedback.correct ? colors.success : colors.error }]}>
-            {feedback.correct ? `✓ ${t("lesson.correct")}` : `✗ ${t("lesson.wrong")}`}
-          </Text>
-          {!feedback.correct && <Text style={styles.feedbackText}>{t("lesson.correctAnswer", { answer: feedback.correctAnswer })}</Text>}
-          {!!feedback.feedback && <Text style={styles.feedbackText}>{feedback.feedback}</Text>}
-        </View>
-      )}
+      {feedback && <FeedbackPanel feedback={feedback} styles={styles} colors={colors} />}
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.footer}>
         {feedback ? (
-          <Button title={t("lesson.continue")} onPress={next} />
+          <Button title={t("lesson.continue")} onPress={next} icon="arrow-forward-outline" />
         ) : (
-          <Button title={t("lesson.check")} onPress={check} loading={checking} disabled={!canCheck} />
+          <Button title={t("lesson.check")} onPress={check} loading={checking} disabled={!canCheck} icon="checkmark-circle-outline" />
         )}
       </View>
     </KeyboardAvoidingView>
   );
 }
+
+// The server's verdict. It slides up from the footer when it appears;
+// a right answer bounces a little (a spring), a wrong one just slides.
+function FeedbackPanel({ feedback, styles, colors }: { feedback: AnswerResult; styles: Styles; colors: Colors }) {
+  const { t } = useI18n();
+  const slide = useSlideUp(0, feedback.correct);
+  return (
+    <Animated.View
+      style={[styles.feedback, feedback.correct ? styles.feedbackRight : styles.feedbackWrong, slide]}
+      accessibilityLiveRegion="polite" // Android screen readers read the verdict when it appears
+    >
+      <View style={styles.feedbackRow}>
+        <Ionicons
+          name={feedback.correct ? "checkmark-circle" : "close-circle"}
+          size={24}
+          color={feedback.correct ? colors.success : colors.error}
+          accessible={false}
+        />
+        <Text style={[styles.feedbackTitle, { color: feedback.correct ? colors.success : colors.error }]}>
+          {t(feedback.correct ? "lesson.correct" : "lesson.wrong")}
+        </Text>
+      </View>
+      {!feedback.correct && <Text style={styles.feedbackText}>{t("lesson.correctAnswer", { answer: feedback.correctAnswer })}</Text>}
+      {!!feedback.feedback && <Text style={styles.feedbackText}>{feedback.feedback}</Text>}
+    </Animated.View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
 
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
@@ -339,10 +394,12 @@ const makeStyles = (c: Colors) =>
     flex: { flex: 1 },
     topBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 14 },
     track: { flex: 1, height: 12, borderRadius: 6, backgroundColor: c.border, overflow: "hidden" },
-    fill: { height: "100%", borderRadius: 6, backgroundColor: c.success },
+    fill: { width: "100%", height: "100%", borderRadius: 6, backgroundColor: c.success, transformOrigin: "left" },
     hearts: { flexDirection: "row", gap: 2 },
-    body: { padding: 16, gap: 14 },
-    instruction: { color: c.muted, fontSize: 14, fontWeight: "600", textTransform: "uppercase" },
+    body: { padding: 16 },
+    exercise: { gap: 14 }, // the exercise's parts, inside the SlideIn
+    instructionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    instruction: { flex: 1, color: c.muted, fontSize: 14, fontWeight: "600", textTransform: "uppercase" },
     prompt: { color: c.text, fontSize: 22, fontWeight: "600" },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 16 },
     speakCard: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -379,10 +436,19 @@ const makeStyles = (c: Colors) =>
       justifyContent: "center",
     },
     speakerOn: { opacity: 0.7 },
-    slow: { borderWidth: 1, borderColor: c.accent, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+    slow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      borderWidth: 1,
+      borderColor: c.accent,
+      borderRadius: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
     slowText: { color: c.accent, fontWeight: "600" },
+    micWrap: { alignSelf: "center" },
     micButton: {
-      alignSelf: "center",
       width: 84,
       height: 84,
       borderRadius: 42,
@@ -393,11 +459,13 @@ const makeStyles = (c: Colors) =>
     },
     micRecording: { backgroundColor: c.error, borderColor: c.error },
     micHint: { color: c.muted, fontSize: 13, textAlign: "center" },
+    hintRow: { flexDirection: "row", alignItems: "center", gap: 6 },
     hint: { color: c.warning, fontSize: 14 },
     hintLink: { color: c.accent, fontSize: 14 },
     feedback: { marginHorizontal: 16, marginBottom: 8, padding: 14, borderRadius: 14, borderWidth: 1, gap: 4 },
     feedbackRight: { backgroundColor: `${c.success}22`, borderColor: c.success },
     feedbackWrong: { backgroundColor: `${c.error}22`, borderColor: c.error },
+    feedbackRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     feedbackTitle: { fontSize: 18, fontWeight: "700" },
     feedbackText: { color: c.text, fontSize: 15 },
     error: { color: c.error, paddingHorizontal: 16, paddingBottom: 8 },

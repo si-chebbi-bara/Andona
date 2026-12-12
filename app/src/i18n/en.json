@@ -50,6 +50,10 @@
   "settings.system": "System",
   "settings.dark": "Dark",
   "settings.light": "Light",
+  "settings.motion": "Reduce motion",
+  "settings.on": "On",
+  "settings.off": "Off",
+  "settings.motionHint": "On: no animations or vibrations. System follows the phone's accessibility setting.",
   "settings.help": "Help",
   "settings.manual": "User manual",
 
