@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Animated, FlatList, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { AdminStats, AdminUser, getAdminStats, getAdminUsers, updateAdminUser } from "../../api";
 import { useAuth } from "../../auth/AuthContext";
-import { CenterMessage } from "../../components/ui";
+import { CenterMessage, PressableScale } from "../../components/ui";
 import { TKey, useI18n } from "../../i18n";
+import { useCountUp, useLayoutTransition, useStagger } from "../../motion";
 import { Colors, useTheme } from "../../theme";
 
 // What a button on a row asks the server to change
@@ -25,6 +26,8 @@ export default function UsersScreen() {
   const [refreshing, setRefreshing] = useState(false); // pull-to-refresh
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null); // row waiting for the server
+  const stagger = useStagger(loading ? 0 : users.length); // the rows slide in one after another
+  const layoutTransition = useLayoutTransition();
 
   const errorText = useCallback((e: unknown) => (e instanceof Error ? e.message : t("common.genericError")), [t]);
 
@@ -89,7 +92,9 @@ export default function UsersScreen() {
     setBusyId(target.id);
     try {
       const updated = await updateAdminUser(target.id, change);
-      // Replace only this row; keep today's count, which PATCH doesn't send
+      // Replace only this row; keep today's count, which PATCH doesn't send.
+      // layoutTransition(): the badge and buttons that change fade instead of jumping.
+      layoutTransition();
       setUsers((list) => list.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)));
       loadStats(); // the banned count may have changed
     } catch (e) {
@@ -99,14 +104,14 @@ export default function UsersScreen() {
     }
   }
 
-  function renderUser({ item }: { item: AdminUser }) {
+  function renderUser({ item, index }: { item: AdminUser; index: number }) {
     const isMe = item.id === me?.id;
     const banned = item.status === "BANNED";
     const admin = item.role === "ADMIN";
     const busy = busyId === item.id;
 
     return (
-      <View style={[styles.row, banned && styles.rowBanned]}>
+      <Animated.View style={[styles.row, banned && styles.rowBanned, stagger(index)]}>
         <View style={styles.rowTop}>
           <View style={styles.rowInfo}>
             <Text style={styles.name} numberOfLines={1}>
@@ -116,9 +121,11 @@ export default function UsersScreen() {
               {item.email}
             </Text>
           </View>
+          {/* key = the value: a new value is a new badge, so the layout transition
+              fades the old one out and the new one in (a color cross-fade) */}
           <View style={styles.badges}>
-            <Badge text={t(admin ? "users.badgeADMIN" : "users.badgeUSER")} color={admin ? colors.warning : colors.muted} styles={styles} />
-            <Badge text={t(banned ? "users.statusBANNED" : "users.statusACTIVE")} color={banned ? colors.error : colors.success} styles={styles} />
+            <Badge key={item.role} text={t(admin ? "users.badgeADMIN" : "users.badgeUSER")} color={admin ? colors.warning : colors.muted} styles={styles} />
+            <Badge key={item.status} text={t(banned ? "users.statusBANNED" : "users.statusACTIVE")} color={banned ? colors.error : colors.success} styles={styles} />
           </View>
         </View>
 
@@ -147,7 +154,7 @@ export default function UsersScreen() {
             />
           </View>
         )}
-      </View>
+      </Animated.View>
     );
   }
 
@@ -199,10 +206,12 @@ export default function UsersScreen() {
 
 type Styles = ReturnType<typeof makeStyles>;
 
+// One number of the dashboard. It counts up to its value (and glides to a new one on refresh).
 function StatCard({ label, value, styles }: { label: string; value: number; styles: Styles }) {
+  const shown = useCountUp(value);
   return (
     <View style={styles.statCard}>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statValue}>{shown}</Text>
       <Text style={styles.statLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -221,13 +230,13 @@ function Badge({ text, color, styles }: { text: string; color: string; styles: S
 function SmallButton(props: { label: string; color: string; disabled: boolean; onPress: () => void; styles: Styles }) {
   const { label, color, disabled, onPress, styles } = props;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [styles.smallButton, { borderColor: color }, (pressed || disabled) && styles.dimmed]}
+      style={[styles.smallButton, { borderColor: color }, disabled && styles.dimmed]}
     >
       <Text style={[styles.smallButtonText, { color }]}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

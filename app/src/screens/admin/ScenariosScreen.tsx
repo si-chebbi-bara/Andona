@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Animated, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { createScenario, getAdminScenarios, Language, Level, Scenario, updateScenario } from "../../api";
-import { Button, CenterMessage, Choice, Field } from "../../components/ui";
+import { Button, CenterMessage, Choice, Field, SlideIn } from "../../components/ui";
 import { useI18n } from "../../i18n";
+import { useAnimatedTo, useLayoutTransition, useStagger } from "../../motion";
 import { Colors, useTheme } from "../../theme";
 
 const LEVELS: Level[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -19,6 +20,8 @@ export default function ScenariosScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const stagger = useStagger(loading ? 0 : scenarios.length); // the cards slide in one after another
+  const layoutTransition = useLayoutTransition();
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +74,7 @@ export default function ScenariosScreen() {
       {showForm && (
         <ScenarioForm
           onCreated={(scenario) => {
+            layoutTransition(); // the form fades out and the new card fades in
             setScenarios((list) => [...list, scenario]);
             setShowForm(false);
           }}
@@ -80,26 +84,36 @@ export default function ScenariosScreen() {
       {error && <Text style={styles.error}>{error}</Text>}
       {!error && scenarios.length === 0 && <Text style={styles.empty}>{t("scenarios.empty")}</Text>}
 
-      {scenarios.map((s) => (
-        <View key={s.id} style={[styles.card, !s.isActive && styles.cardOff]}>
-          <View style={styles.cardTop}>
-            <Text style={styles.title}>{s.title}</Text>
-            <Text style={styles.tag}>
-              {s.language} · {s.level}
-            </Text>
-          </View>
-          <Text style={styles.text}>{t("scenarios.goalLabel", { goal: s.goal })}</Text>
-          <View style={styles.switchRow}>
-            <Text style={styles.muted}>{t("scenarios.active")}</Text>
-            <Switch
-              value={!!s.isActive}
-              onValueChange={(value) => toggleActive(s, value)}
-              trackColor={{ true: colors.accent, false: colors.border }}
-            />
-          </View>
-        </View>
+      {scenarios.map((s, index) => (
+        <Animated.View key={s.id} style={stagger(index)}>
+          <ScenarioCard scenario={s} onToggle={(value) => toggleActive(s, value)} styles={styles} colors={colors} />
+        </Animated.View>
       ))}
     </ScrollView>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+
+// One scenario with its show/hide switch. A hidden one is faded: the fade glides (useAnimatedTo).
+function ScenarioCard(props: { scenario: Scenario; onToggle: (value: boolean) => void; styles: Styles; colors: Colors }) {
+  const { scenario: s, onToggle, styles, colors } = props;
+  const { t } = useI18n();
+  const opacity = useAnimatedTo(s.isActive ? 1 : 0.55);
+  return (
+    <Animated.View style={[styles.card, { opacity }]}>
+      <View style={styles.cardTop}>
+        <Text style={styles.title}>{s.title}</Text>
+        <Text style={styles.tag}>
+          {s.language} · {s.level}
+        </Text>
+      </View>
+      <Text style={styles.text}>{t("scenarios.goalLabel", { goal: s.goal })}</Text>
+      <View style={styles.switchRow}>
+        <Text style={styles.muted}>{t("scenarios.active")}</Text>
+        <Switch value={!!s.isActive} onValueChange={onToggle} trackColor={{ true: colors.accent, false: colors.border }} />
+      </View>
+    </Animated.View>
   );
 }
 
@@ -132,8 +146,9 @@ function ScenarioForm({ onCreated }: { onCreated: (scenario: Scenario) => void }
     }
   }
 
+  // The form slides in when "Add a scenario" opens it
   return (
-    <View style={styles.form}>
+    <SlideIn style={styles.form}>
       <Field label={t("scenarios.title")} value={title} onChangeText={setTitle} maxLength={100} />
       <Text style={styles.muted}>{t("scenarios.language")}</Text>
       <Choice
@@ -150,8 +165,8 @@ function ScenarioForm({ onCreated }: { onCreated: (scenario: Scenario) => void }
       <Field label={t("scenarios.goal")} value={goal} onChangeText={setGoal} maxLength={300} multiline />
       <Field label={t("scenarios.openingLine")} value={openingLine} onChangeText={setOpeningLine} maxLength={500} multiline />
       {error && <Text style={styles.error}>{error}</Text>}
-      <Button title={t("scenarios.save")} onPress={save} loading={saving} />
-    </View>
+      <Button title={t("scenarios.save")} onPress={save} loading={saving} haptic />
+    </SlideIn>
   );
 }
 
@@ -161,7 +176,6 @@ const makeStyles = (c: Colors) =>
     content: { padding: 12, gap: 10 },
     form: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 10 },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 12, gap: 6 },
-    cardOff: { opacity: 0.55 },
     cardTop: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
     title: { color: c.text, fontSize: 16, fontWeight: "600", flexShrink: 1 },
     tag: { color: c.accent, fontWeight: "600" },

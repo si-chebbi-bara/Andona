@@ -1,8 +1,11 @@
 // Small building blocks shared by several screens, so forms and buttons look the same everywhere.
-import { useMemo } from "react";
+import { ReactNode, useMemo } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
+  PressableProps,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
@@ -10,7 +13,46 @@ import {
   View,
   ViewStyle,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useFloat, useHaptics, usePressScale, useSlideUp } from "../motion";
 import { Colors, useTheme } from "../theme";
+
+export type IconName = keyof typeof Ionicons.glyphMap;
+
+// A Pressable whose style can hold animated values (Animated.Value), like an Animated.View
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+// Wraps content that fades in and slides up once, when it first appears
+// (a screen's content, a new exercise, a form). `delay` in ms, to show parts one after another.
+export function SlideIn({ children, delay = 0, style }: { children: ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
+  const slide = useSlideUp(delay);
+  return <Animated.View style={[style, slide]}>{children}</Animated.View>;
+}
+
+// A Pressable that shrinks a little while pressed (see usePressScale in motion.ts).
+// Used for cards, list items and chips; the layout is the same as a plain Pressable.
+export function PressableScale({
+  style,
+  onPressIn,
+  onPressOut,
+  ...props
+}: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> }) {
+  const press = usePressScale();
+  return (
+    <AnimatedPressable
+      {...props}
+      onPressIn={(event) => {
+        press.onPressIn();
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        press.onPressOut();
+        onPressOut?.(event);
+      }}
+      style={[style, press.style]}
+    />
+  );
+}
 
 // A label above a text input. Every TextInput prop (value, onChangeText...) is passed through.
 export function Field({ label, ...inputProps }: { label: string } & TextInputProps) {
@@ -31,52 +73,71 @@ type ButtonProps = {
   disabled?: boolean;
   variant?: "primary" | "danger" | "outline";
   style?: ViewStyle;
+  haptic?: boolean; // a short vibration on press, for important actions (log in, check)
 };
 
 // A full-width button. While `loading` it shows a spinner instead of its title.
-export function Button({ title, onPress, loading, disabled, variant = "primary", style }: ButtonProps) {
+// Pressing it shrinks it a little (PressableScale).
+export function Button({ title, onPress, loading, disabled, variant = "primary", style, haptic }: ButtonProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const haptics = useHaptics();
   const off = disabled || loading;
   const textColor = variant === "primary" ? colors.onAccent : variant === "danger" ? colors.error : colors.accent;
 
   return (
-    <Pressable
-      onPress={onPress}
+    <PressableScale
+      onPress={() => {
+        if (haptic) haptics.light();
+        onPress();
+      }}
       disabled={off}
-      style={({ pressed }) => [
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
+      style={[
         styles.button,
         variant === "primary" ? styles.primary : variant === "danger" ? styles.danger : styles.outline,
-        (pressed || off) && styles.dimmed,
+        off && styles.dimmed,
         style,
       ]}
     >
       {loading ? <ActivityIndicator color={textColor} /> : <Text style={[styles.buttonText, { color: textColor }]}>{title}</Text>}
-    </Pressable>
+    </PressableScale>
   );
 }
 
 // A message in the middle of the screen, for loading, empty and error states.
 // With `loading` it shows a spinner; with `onRetry` it adds a "Try again" button.
+// Empty and error messages get a big icon that floats gently (useFloat).
 export function CenterMessage({
   text,
   loading,
   error,
   onRetry,
   retryLabel,
+  icon,
 }: {
   text?: string;
   loading?: boolean;
   error?: boolean; // red text
   onRetry?: () => void;
   retryLabel?: string;
+  icon?: IconName; // default: a warning for errors, an empty tray otherwise
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const float = useFloat();
+  const shownIcon = icon ?? (error ? "alert-circle-outline" : "file-tray-outline");
   return (
     <View style={styles.center}>
       {loading && <ActivityIndicator size="large" color={colors.accent} />}
-      {text && <Text style={[styles.centerText, error && { color: colors.error }]}>{text}</Text>}
+      {!loading && !!text && (
+        <Animated.View style={float}>
+          {/* Decoration: the text below says the same, so screen readers skip the icon */}
+          <Ionicons name={shownIcon} size={56} color={error ? colors.error : colors.muted} accessible={false} />
+        </Animated.View>
+      )}
+      {!!text && <Text style={[styles.centerText, error && { color: colors.error }]}>{text}</Text>}
       {onRetry && retryLabel && <Button title={retryLabel} onPress={onRetry} variant="outline" style={styles.retry} />}
     </View>
   );
@@ -100,13 +161,15 @@ export function Choice<T extends string>({
       {options.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <PressableScale
             key={option.value}
             onPress={() => onChange(option.value)}
             style={[styles.chip, selected && styles.chipSelected]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
           >
             <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

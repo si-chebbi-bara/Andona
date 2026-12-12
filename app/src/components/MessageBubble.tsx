@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ChatMessage } from "../api";
 import { useI18n } from "../i18n";
+import { usePulse, useSlideUp } from "../motion";
 import { Colors, useTheme } from "../theme";
 
 // A message on screen: the text, which AI answered (AI replies only), and
@@ -26,24 +27,27 @@ type Props = {
   message: Bubble;
   speaking?: boolean; // this bubble is being read aloud right now
   onSpeak?: () => void; // tap on the speaker: read aloud, or stop
+  animate?: boolean; // slide in when it first appears (the newest message only)
 };
 
-export default function MessageBubble({ message, speaking, onSpeak }: Props) {
+export default function MessageBubble({ message, speaking, onSpeak, animate }: Props) {
   const { t } = useI18n();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const slide = useSlideUp(); // plays once, when this bubble is first drawn
+  const speakerPulse = usePulse(!!speaking, 1.2); // the speaker "breathes" while reading aloud
 
   if (message.role === "user") {
     return (
-      <View style={[styles.bubble, styles.userBubble]}>
+      <Animated.View style={[styles.bubble, styles.userBubble, animate && slide]}>
         <Text style={styles.userText}>{message.content}</Text>
-      </View>
+      </Animated.View>
     );
   }
 
   const { body, corrections } = splitCorrections(message.content);
   return (
-    <View style={[styles.bubble, styles.aiBubble]}>
+    <Animated.View style={[styles.bubble, styles.aiBubble, animate && slide]}>
       {body.length > 0 && <Text style={styles.aiText}>{body}</Text>}
 
       {/* Corrections get their own yellow box, so the learner sees them at once */}
@@ -56,7 +60,9 @@ export default function MessageBubble({ message, speaking, onSpeak }: Props) {
       <View style={styles.footer}>
         {onSpeak && (
           <Pressable onPress={onSpeak} hitSlop={10} accessibilityLabel={t(speaking ? "voice.stop" : "voice.readAloud")}>
-            <Ionicons name={speaking ? "stop-circle" : "volume-high-outline"} size={20} color={colors.accent} />
+            <Animated.View style={speakerPulse}>
+              <Ionicons name={speaking ? "stop-circle" : "volume-high-outline"} size={20} color={colors.accent} />
+            </Animated.View>
           </Pressable>
         )}
         {message.provider && (
@@ -65,7 +71,7 @@ export default function MessageBubble({ message, speaking, onSpeak }: Props) {
           </Text>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

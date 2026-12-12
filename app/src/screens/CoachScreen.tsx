@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { getScenarios, Scenario } from "../api";
-import { CenterMessage } from "../components/ui";
+import { CenterMessage, PressableScale } from "../components/ui";
 import { useI18n } from "../i18n";
+import { useStagger } from "../motion";
 import type { LearnStackParamList } from "../navigation/types";
 import { Colors, useTheme } from "../theme";
 
@@ -21,6 +22,7 @@ export default function CoachScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stagger = useStagger(loading ? 0 : scenarios.length); // the cards slide in one after another
 
   const load = useCallback(async () => {
     try {
@@ -62,24 +64,23 @@ export default function CoachScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
       ListHeaderComponent={<Text style={styles.intro}>{t("coach.intro")}</Text>}
       ListEmptyComponent={<Text style={styles.empty}>{t("coach.empty")}</Text>}
-      renderItem={({ item }) => (
-        <Pressable
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-          onPress={() => navigation.navigate("CoachChat", { scenario: item })}
-        >
-          <View style={styles.cardTop}>
-            <Text style={styles.title} numberOfLines={1}>
-              {FLAGS[item.language]} {item.title}
-            </Text>
-            <View style={styles.level}>
-              <Text style={styles.levelText}>{item.level}</Text>
+      renderItem={({ item, index }) => (
+        <Animated.View style={stagger(index)}>
+          <PressableScale style={styles.card} onPress={() => navigation.navigate("CoachChat", { scenario: item })}>
+            <View style={styles.cardTop}>
+              <Text style={styles.title} numberOfLines={1}>
+                {FLAGS[item.language]} {item.title}
+              </Text>
+              <View style={styles.level}>
+                <Text style={styles.levelText}>{item.level}</Text>
+              </View>
             </View>
-          </View>
-          <Text style={styles.goal}>{item.goal}</Text>
-          <Text style={styles.role} numberOfLines={1}>
-            {t("coach.aiPlays", { role: item.aiRole })}
-          </Text>
-        </Pressable>
+            <Text style={styles.goal}>{item.goal}</Text>
+            <Text style={styles.role} numberOfLines={1}>
+              {t("coach.aiPlays", { role: item.aiRole })}
+            </Text>
+          </PressableScale>
+        </Animated.View>
       )}
     />
   );
@@ -92,7 +93,6 @@ const makeStyles = (c: Colors) =>
     intro: { color: c.muted, fontSize: 14, marginBottom: 4 },
     empty: { color: c.muted, textAlign: "center", marginTop: 40 },
     card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, gap: 6 },
-    pressed: { opacity: 0.7 },
     cardTop: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, color: c.text, fontSize: 17, fontWeight: "600" },
     level: { borderWidth: 1, borderColor: c.accent, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },

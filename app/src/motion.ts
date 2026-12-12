@@ -3,8 +3,9 @@
 // animates opacity and transform (scale, translate). The animation then runs on the
 // phone's UI thread, so it stays smooth even while JavaScript is busy (e.g. a fetch).
 // Nothing here ever blocks a tap: an animated view can be pressed while it moves.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AccessibilityInfo, Animated, Easing } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AccessibilityInfo, Animated, Easing, LayoutAnimation } from "react-native";
+import * as Haptics from "expo-haptics";
 import { usePreferences } from "./preferences";
 
 // Durations: screens and lists take at most 250 ms, press feedback 100 ms.
@@ -40,7 +41,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-// true when animations must be skipped: the user chose "On" in Settings > Motion,
+// true when animations must be skipped: the user chose "On" in Settings > Reduce motion,
 // or chose "System" (the default) and the phone's own setting is on.
 export function useReducedMotion(): boolean {
   const { prefs } = usePreferences();
@@ -69,18 +70,26 @@ export function useTabAnimation() {
 //   const fade = useFadeIn();  <Animated.View style={fade}>
 export function useFadeIn(delay = 0) {
   const progress = useAppear(delay);
-  return { opacity: progress };
+  return useMemo(() => ({ opacity: progress }), [progress]);
 }
 
 // Fades the content in while it slides up a little, once, on first show.
 //   const slide = useSlideUp(100);  <Animated.View style={[styles.card, slide]}>
-export function useSlideUp(delay = 0) {
-  const progress = useAppear(delay);
+// bounce = true: a spring, which overshoots a little (the lesson's answer panel).
+export function useSlideUp(delay = 0, bounce = false) {
+  const progress = useAppear(delay, bounce);
   return useMemo(() => slideStyle(progress), [progress]);
 }
 
-// Shared by useFadeIn and useSlideUp: a value that goes from 0 to 1 once.
-function useAppear(delay: number) {
+// Grows from small to full size with a little bounce, once, on first show
+// (the login logo, the result screen's trophy and streak flame).
+export function usePopIn(delay = 0) {
+  const progress = useAppear(delay, true);
+  return useMemo(() => popStyle(progress), [progress]);
+}
+
+// Shared by the helpers above: a value that goes from 0 to 1 once.
+function useAppear(delay: number, spring = false) {
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
 
@@ -89,13 +98,16 @@ function useAppear(delay: number) {
       progress.setValue(1);
       return;
     }
-    const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: DURATION,
-      delay,
-      easing: Easing.out(Easing.cubic), // fast start, soft stop
-      useNativeDriver: true,
-    });
+    const animation = spring
+      ? // A spring has no duration: speed and bounciness set it (about 300 ms here)
+        Animated.spring(progress, { toValue: 1, delay, speed: 16, bounciness: 8, useNativeDriver: true })
+      : Animated.timing(progress, {
+          toValue: 1,
+          duration: DURATION,
+          delay,
+          easing: Easing.out(Easing.cubic), // fast start, soft stop
+          useNativeDriver: true,
+        });
     animation.start();
     return () => animation.stop(); // the screen closed before the end
     // Played only once, on first show: a later change must not replay it
@@ -121,7 +133,7 @@ function popStyle(progress: Animated.Value) {
   };
 }
 
-// Press feedback: the pressed thing shrinks to 96 %, then springs back on release.
+// Press feedback: the pressed thing shrinks to 96 % (100 ms), and grows back on release.
 // With reduced motion it only dims (opacity, instantly), so there is still feedback.
 //   const press = usePressScale();
 //   <AnimatedPressable onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={[styles.x, press.style]}>
@@ -183,4 +195,145 @@ export function useStagger(count: number, kind: "slide" | "pop" = "slide") {
     [values, kind],
   );
   return (index: number) => (index < MAX_STAGGER ? styles[index] : undefined);
+}
+
+// Follows a number smoothly: when `target` changes, the value glides to it in 250 ms
+// (the lesson's progress bar). With reduced motion it jumps.
+export function useAnimatedTo(target: number) {
+  const reduced = useReducedMotion();
+  const value = useRef(new Animated.Value(target)).current;
+
+  useEffect(() => {
+    if (reduced) {
+      value.setValue(target);
+      return;
+    }
+    const animation = Animated.timing(value, {
+      toValue: target,
+      duration: DURATION,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [target, reduced, value]);
+
+  return value;
+}
+
+// A value that goes 0 -> 1 -> 0 again and again while `active` (one round = `period` ms).
+// Back to 0 (rest) when inactive or with reduced motion.
+function useLoopValue(active: boolean, period: number) {
+  const reduced = useReducedMotion();
+  const value = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!active || reduced) {
+      value.setValue(0);
+      return;
+    }
+    const half = { duration: period / 2, easing: Easing.inOut(Easing.ease), useNativeDriver: true };
+    const loop = Animated.loop(
+      Animated.sequence([Animated.timing(value, { toValue: 1, ...half }), Animated.timing(value, { toValue: 0, ...half })]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      value.setValue(0);
+    };
+  }, [active, reduced, value, period]);
+
+  return value;
+}
+
+// A soft "breathing": grows to `to` (108 %) and back while `active`
+// (the mic while recording, the speaker while reading, the next lesson to do).
+export function usePulse(active: boolean, to = 1.08) {
+  const value = useLoopValue(active, 1400);
+  return useMemo(
+    () => ({ transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [1, to] }) }] }),
+    [value, to],
+  );
+}
+
+// Floats gently up and down by 6 dp (the icon of an empty or error message)
+export function useFloat() {
+  const value = useLoopValue(true, 2400);
+  return useMemo(
+    () => ({ transform: [{ translateY: value.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }),
+    [value],
+  );
+}
+
+// A quick left-right shake (a wrong login, a lost heart). Call shake() to play it.
+//   const shake = useShake();  <Animated.View style={shake.style}>  ...  shake.shake();
+export function useShake() {
+  const reduced = useReducedMotion();
+  const x = useRef(new Animated.Value(0)).current;
+
+  return useMemo(() => {
+    const step = (toValue: number) => Animated.timing(x, { toValue, duration: 50, useNativeDriver: true });
+    return {
+      style: { transform: [{ translateX: x }] },
+      shake() {
+        if (reduced) return; // the error text alone says what went wrong
+        x.setValue(0);
+        Animated.sequence([step(10), step(-10), step(6), step(-6), step(0)]).start(); // 250 ms
+      },
+    };
+  }, [reduced, x]);
+}
+
+// Counts from 0 (or the previous number) up to `target` in 600 ms, for stat cards and XP.
+// A number is not a style, so this one runs in JavaScript (useNativeDriver: false):
+// the listener copies the value into state, which redraws the text.
+export function useCountUp(target: number, duration = 600) {
+  const reduced = useReducedMotion();
+  const value = useRef(new Animated.Value(reduced ? target : 0)).current;
+  const [shown, setShown] = useState(reduced ? target : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      value.setValue(target);
+      setShown(target);
+      return;
+    }
+    const id = value.addListener(({ value: current }) => setShown(Math.round(current)));
+    const animation = Animated.timing(value, { toValue: target, duration, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    animation.start();
+    return () => {
+      animation.stop();
+      value.removeListener(id);
+    };
+  }, [target, reduced, value, duration]);
+
+  return shown;
+}
+
+// Animates the next layout change (a badge or a button that changes, a row that moves)
+// instead of jumping. Call it just before the setState that changes the layout.
+export function useLayoutTransition() {
+  const reduced = useReducedMotion();
+  return useCallback(() => {
+    if (reduced) return;
+    // 200 ms; views that appear or disappear fade ("opacity")
+    LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
+  }, [reduced]);
+}
+
+// ---------- Haptics ----------
+// A short vibration on important actions (log in, send, check an answer).
+// Off with reduced motion. Errors are ignored: a phone without a vibrator just stays silent.
+export function useHaptics() {
+  const reduced = useReducedMotion();
+  return useMemo(() => {
+    const run = (vibrate: () => Promise<void>) => {
+      if (!reduced) vibrate().catch(() => {});
+    };
+    return {
+      light: () => run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+      success: () => run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
+      error: () => run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
+    };
+  }, [reduced]);
 }

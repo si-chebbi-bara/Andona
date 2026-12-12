@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +15,10 @@ import { useHeaderHeight } from "@react-navigation/elements";
 import { useAudioPlayer } from "expo-audio";
 import { Scenario, sendChat } from "../api";
 import MessageBubble, { Bubble } from "../components/MessageBubble";
+import TypingDots from "../components/TypingDots";
+import { PressableScale } from "../components/ui";
 import { useI18n } from "../i18n";
+import { useHaptics, usePulse, useSlideUp } from "../motion";
 import { usePreferences } from "../preferences";
 import { Colors, useTheme } from "../theme";
 import { speak, stopSpeaking, useVoiceInput } from "../voice";
@@ -39,6 +42,7 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
   const { prefs } = usePreferences();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const haptics = useHaptics();
 
   // A short sound when an answer arrives (an audio resource bundled in assets/sounds)
   const ping = useAudioPlayer(require("../../assets/sounds/reply.wav"));
@@ -51,6 +55,9 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
     (text) => setInput((current) => (current.trim() ? `${current.trim()} ${text}` : text)),
     setError
   );
+
+  // The mic button breathes while it records, so the user sees it is listening
+  const micPulse = usePulse(mic.state === "recording", 1.12);
 
   // Stop the voice when the screen closes (e.g. back from a role-play)
   useEffect(() => stopSpeaking, []);
@@ -71,6 +78,7 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
     const text = input.trim();
     if (!text || loading) return;
 
+    haptics.light(); // a short vibration: the message is on its way
     const userMessage: Bubble = { role: "user", content: text };
     const history = [...messages, userMessage];
     setMessages(history); // show the user's message right away
@@ -112,6 +120,8 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
         renderItem={({ item, index }) => (
           <MessageBubble
             message={item}
+            // Only the newest bubble slides in: older ones redrawn while scrolling stay still
+            animate={index === messages.length - 1}
             speaking={speakingIndex === index}
             onSpeak={item.role === "assistant" ? () => toggleSpeak(index, item.content) : undefined}
           />
@@ -121,36 +131,32 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
         // Keep the newest message in view
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={<Text style={styles.empty}>{t("chat.empty")}</Text>}
-        ListFooterComponent={
-          loading ? (
-            <View style={styles.thinking}>
-              <ActivityIndicator size="small" color={colors.accent} />
-              <Text style={styles.thinkingText}>{t("chat.thinking")}</Text>
-            </View>
-          ) : undefined
-        }
+        ListFooterComponent={loading ? <Thinking label={t("chat.thinking")} styles={styles} color={colors.accent} /> : undefined}
       />
 
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.inputBar}>
-        {/* Mic: tap to record, tap again to stop and turn the speech into text */}
-        <Pressable
-          style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
-          onPress={mic.toggle}
-          disabled={loading || mic.state === "transcribing"}
-          accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
-        >
-          {mic.state === "transcribing" ? (
-            <ActivityIndicator size="small" color={colors.accent} />
-          ) : (
-            <Ionicons
-              name={mic.state === "recording" ? "stop" : "mic-outline"}
-              size={22}
-              color={mic.state === "recording" ? colors.onAccent : colors.accent}
-            />
-          )}
-        </Pressable>
+        {/* Mic: tap to record, tap again to stop and turn the speech into text.
+            The outer view pulses while recording; the button inside shrinks when pressed. */}
+        <Animated.View style={micPulse}>
+          <PressableScale
+            style={[styles.micButton, mic.state === "recording" && styles.micRecording]}
+            onPress={mic.toggle}
+            disabled={loading || mic.state === "transcribing"}
+            accessibilityLabel={t(mic.state === "recording" ? "voice.stopRecording" : "voice.record")}
+          >
+            {mic.state === "transcribing" ? (
+              <ActivityIndicator size="small" color={colors.accent} />
+            ) : (
+              <Ionicons
+                name={mic.state === "recording" ? "stop" : "mic-outline"}
+                size={22}
+                color={mic.state === "recording" ? colors.onAccent : colors.accent}
+              />
+            )}
+          </PressableScale>
+        </Animated.View>
 
         <TextInput
           style={styles.input}
@@ -163,13 +169,26 @@ export default function ChatScreen({ scenario }: { scenario?: Scenario }) {
           editable={mic.state === "idle"}
           multiline
         />
-        <Pressable style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
+        <PressableScale style={[styles.sendButton, !canSend && styles.sendDisabled]} onPress={handleSend} disabled={!canSend}>
           <Text style={styles.sendText}>{t("chat.send")}</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     </KeyboardAvoidingView>
   );
 }
+
+// The "Andona is thinking" bubble under the messages: three hopping dots.
+// It slides in like a message; screen readers read its label.
+function Thinking({ label, styles, color }: { label: string; styles: Styles; color: string }) {
+  const slide = useSlideUp();
+  return (
+    <Animated.View style={[styles.thinking, slide]} accessible accessibilityLabel={label}>
+      <TypingDots color={color} />
+    </Animated.View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
 
 const makeStyles = (c: Colors) =>
   StyleSheet.create({
@@ -187,7 +206,6 @@ const makeStyles = (c: Colors) =>
       borderWidth: 1,
       borderColor: c.border,
     },
-    thinkingText: { color: c.text, fontSize: 16 },
     error: { color: c.error, paddingHorizontal: 16, paddingVertical: 8 },
     inputBar: {
       flexDirection: "row",
